@@ -1,0 +1,171 @@
+<div class="app-container">
+  <!-- Decorative floating background blobs -->
+  <div class="bg-blob bg-blob-1"></div>
+  <div class="bg-blob bg-blob-2"></div>
+  <div class="bg-blob bg-blob-3"></div>
+
+  <!-- Navigation Header -->
+  <mat-toolbar class="header glass-panel">
+    <div class="logo-container" routerLink="/">
+      <lucide-icon name="sparkles" class="logo-icon"></lucide-icon>
+      <span class="logo-text gradient-text">Monogram Store</span>
+    </div>
+
+    <div class="nav-links">
+      <a routerLink="/shop" routerLinkActive="active-link" class="nav-item">
+        Catalog
+      </a>
+
+      <a routerLink="/about" routerLinkActive="active-link" class="nav-item">
+        About
+      </a>
+      
+      <ng-container *ngIf="currentUser$ | async as user">
+        <a routerLink="/my-purchases" routerLinkActive="active-link" class="nav-item">
+          My Purchases
+        </a>
+      </ng-container>
+
+      <ng-container *ngIf="isAdmin$ | async">
+        <a routerLink="/admin" routerLinkActive="active-link" class="nav-item admin-badge">
+          Admin Dashboard
+        </a>
+      </ng-container>
+    </div>
+
+    <span class="flex-grow"></span>
+
+    <div class="header-actions">
+      <!-- Theme Switcher -->
+      <button mat-icon-button (click)="toggleTheme()" aria-label="Toggle light/dark theme" class="theme-btn">
+        <lucide-icon [name]="isDarkMode() ? 'sun' : 'moon'" class="theme-icon"></lucide-icon>
+      </button>
+
+      <!-- User Auth Panel -->
+      <ng-container *ngIf="currentUser$ | async as user; else anonymous">
+        <div class="user-info">
+          <lucide-icon name="user" class="user-icon"></lucide-icon>
+          <span class="user-email">{{ user.email }}</span>
+        </div>
+        <button mat-stroked-button (click)="logout()" class="logout-btn">
+          <lucide-icon name="log-out" class="btn-icon"></lucide-icon>
+          <span>Logout</span>
+        </button>
+      </ng-container>
+      
+      <ng-template #anonymous>
+        <a mat-flat-button color="primary" routerLink="/login" class="login-btn">
+          <span>Sign In</span>
+        </a>
+      </ng-template>
+    </div>
+
+    <!-- Mobile Hamburger Menu Button -->
+    <button mat-icon-button (click)="toggleMobileMenu()" aria-label="Toggle mobile navigation menu" class="mobile-menu-btn">
+      <lucide-icon [name]="isMobileMenuOpen() ? 'x' : 'menu'" class="hamburger-icon"></lucide-icon>
+    </button>
+  </mat-toolbar>
+
+  <!-- Main Viewport -->
+  <main class="main-content">
+    <div class="content-wrapper">
+      <router-outlet></router-outlet>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="app-footer">
+    <div class="footer-content">
+      <p>&copy; 2026 Monogram Store. All designs copy protected. Order directly via WhatsApp.</p>
+    </div>
+  </footer>
+  <!-- Mobile Responsive Navigation Sidenav Drawer Overlay -->
+  <div 
+    class="mobile-drawer-overlay" 
+    [class.active]="isMobileMenuOpen()" 
+    (click)="closeMobileMenu()">
+  </div>
+
+  <!-- Mobile Drawer Panel -->
+  <div class="mobile-drawer glass-panel" [class.open]="isMobileMenuOpen()">
+    <div class="drawer-header">
+      <div class="logo-container" routerLink="/" (click)="closeMobileMenu()">
+        <lucide-icon name="sparkles" class="logo-icon"></lucide-icon>
+        <span class="logo-text gradient-text">Monogram Store</span>
+      </div>
+      <button mat-icon-button (click)="closeMobileMenu()" aria-label="Close mobile menu" class="close-drawer-btn">
+        <lucide-icon name="x" class="close-icon"></lucide-icon>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Navigation Links -->
+      <nav class="drawer-nav">
+        <a routerLink="/shop" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item">
+          <lucide-icon name="shopping-bag" class="drawer-icon"></lucide-icon>
+          <span>Catalog</span>
+        </a>
+
+        <a routerLink="/about" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item">
+          <lucide-icon name="award" class="drawer-icon"></lucide-icon>
+          <span>About</span>
+        </a>
+        
+        <ng-container *ngIf="currentUser$ | async as user">
+          <a routerLink="/my-purchases" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item">
+            <lucide-icon name="download" class="drawer-icon"></lucide-icon>
+            <span>My Purchases</span>
+          </a>
+        </ng-container>
+
+        <ng-container *ngIf="isAdmin$ | async">
+          <a routerLink="/admin" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item admin-badge">
+            <lucide-icon name="shield" class="drawer-icon"></lucide-icon>
+            <span>Admin Dashboard</span>
+          </a>
+        </ng-container>
+      </nav>
+
+      <!-- Theme Switcher Row -->
+      <div class="drawer-theme-row">
+        <div class="theme-label-col">
+          <lucide-icon [name]="isDarkMode() ? 'moon' : 'sun'" class="drawer-icon theme-icon-active"></lucide-icon>
+          <span>{{ isDarkMode() ? 'Dark Mode' : 'Light Mode' }}</span>
+        </div>
+        <button mat-icon-button (click)="toggleTheme()" aria-label="Toggle theme" class="drawer-theme-btn">
+          <lucide-icon [name]="isDarkMode() ? 'sun' : 'moon'" class="theme-icon"></lucide-icon>
+        </button>
+      </div>
+
+      <!-- Divider line -->
+      <div class="drawer-divider"></div>
+
+      <!-- Auth State Section -->
+      <div class="drawer-auth-section">
+        <ng-container *ngIf="currentUser$ | async as user; else drawerAnonymous">
+          <div class="drawer-user-info glass-panel">
+            <lucide-icon name="user" class="drawer-user-icon"></lucide-icon>
+            <div class="drawer-user-details">
+              <span class="user-label">Logged in as</span>
+              <span class="user-email-text" [title]="user.email">{{ user.email }}</span>
+            </div>
+          </div>
+          <button mat-flat-button color="warn" (click)="logout(); closeMobileMenu()" class="drawer-logout-btn">
+            <lucide-icon name="log-out" class="btn-icon"></lucide-icon>
+            <span>Logout Account</span>
+          </button>
+        </ng-container>
+        
+        <ng-template #drawerAnonymous>
+          <div class="anonymous-prompt">
+            <p>Access your lifetime custom embroidery monogram designs instantly once payment is verified.</p>
+            <a mat-flat-button color="primary" routerLink="/login" (click)="closeMobileMenu()" class="drawer-login-btn">
+              <lucide-icon name="log-in" class="btn-icon-left"></lucide-icon>
+              <span>Sign In / Create Account</span>
+            </a>
+          </div>
+        </ng-template>
+      </div>
+    </div>
+  </div>
+</div>

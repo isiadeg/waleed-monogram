@@ -1,0 +1,213 @@
+<div class="home-page-container visual-home">
+  <section class="hero-split-section visual-hero">
+    <div class="hero-left-content">
+      <div class="tagline-badge">
+        <lucide-icon name="sparkles" class="badge-icon"></lucide-icon>
+        <span>Premium Digital Embroidery Designs</span>
+      </div>
+      <h1 class="hero-title">
+        Couture-Grade Embroidery Files <br />
+        <span class="gradient-text">Ready for Your Machine</span>
+      </h1>
+      <p class="hero-subtitle">
+        Browse production-ready digital stitch files engineered for personalized fashion, traditional attire, premium garments, and home textiles. Flawless execution on every embroidery machine.
+      </p>
+      <div class="hero-cta-group">
+        <a mat-flat-button color="primary" routerLink="/shop" class="primary-cta-btn">
+          <lucide-icon name="shopping-bag" class="btn-icon"></lucide-icon>
+          <span>Browse Designs</span>
+        </a>
+        <a mat-stroked-button routerLink="/about" fragment="order-workflow" class="secondary-cta-btn">
+          <lucide-icon name="award" class="btn-icon"></lucide-icon>
+          <span>How It Works</span>
+        </a>
+      </div>
+      <div class="machine-compatibility-minimal">
+        <span class="label">Formats:</span>
+        <span class="format-tag">.DST</span>
+        <span class="format-tag">.PES</span>
+        <span class="format-tag">.EXP</span>
+        <span class="format-tag">.JEF</span>
+        <span class="format-tag">.EMB</span>
+        <span class="format-tag">.EMX</span>
+      </div>
+    </div>
+
+    <div class="hero-right-gallery">
+      <div class="slideshow-container glass-panel">
+        <div class="slide-item-wrapper" *ngFor="let slide of displaySlides(); let i = index" [class.active]="currentSlideIndex() === i">
+          <div class="slide-image-container">
+            <img [src]="slide.image" [alt]="slide.name" class="slide-img" />
+            <div class="watermark-overlay-preview">
+              <span class="stamp-text">{{ slide.category }}</span>
+            </div>
+          </div>
+          <div class="slide-details-card glass-panel">
+            <span class="slide-category">{{ slide.category }}</span>
+            <h3 class="slide-name">{{ slide.name }}</h3>
+            <p class="slide-desc">{{ slide.description }}</p>
+          </div>
+        </div>
+        <div class="slideshow-dots">
+          <button
+            type="button"
+            *ngFor="let dot of displaySlides(); let idx = index"
+            class="dot-btn"
+            [class.active]="currentSlideIndex() === idx"
+            (click)="setSlide(idx)">
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="design-wall-section">
+    <div class="section-header-centered">
+      <span class="section-tag">Design Gallery</span>
+      <h2 class="section-title">Find the Right Look for Your Next Piece</h2>
+      <p class="section-subtitle">Explore embroidery styles for initials, borders, floral details, geometric finishes, and traditional garments.</p>
+    </div>
+
+    <div class="home-source-toggle glass-panel" *ngIf="isAdmin$ | async">
+      <div>
+        <strong>Home imagery source</strong>
+        <span>{{ useLiveHomeDesigns() ? 'Using uploaded product previews where available.' : 'Using curated public asset images.' }}</span>
+      </div>
+      <button
+        type="button"
+        class="source-switch"
+        [class.active]="useLiveHomeDesigns()"
+        [attr.aria-pressed]="useLiveHomeDesigns()"
+        (click)="setHomeImageSource(!useLiveHomeDesigns())">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+        <span>{{ useLiveHomeDesigns() ? 'Live previews' : 'Curated images' }}</span>
+      </button>
+    </div>
+
+    <div class="design-wall-grid">
+      <!-- Two Large Featured Design Tiles -->
+      <a [routerLink]="slide.monogramId ? ['/monogram', slide.monogramId] : '/shop'" class="design-tile large glass-panel" *ngFor="let slide of displaySlides().slice(0, 2)">
+        <img [src]="slide.image" [alt]="slide.name" />
+        <span>{{ slide.name }}</span>
+      </a>
+      <!-- Four Normal Featured Design Tiles -->
+      <a [routerLink]="slide.monogramId ? ['/monogram', slide.monogramId] : '/shop'" class="design-tile glass-panel" *ngFor="let slide of displaySlides().slice(2, 6)">
+        <img [src]="slide.image" [alt]="slide.name" />
+        <span>{{ slide.name }}</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="categories-section">
+    <div class="section-header-centered">
+      <span class="section-tag">Shop by Category</span>
+      <h2 class="section-title">Browse Designs by Style</h2>
+    </div>
+
+    <div class="categories-grid">
+      <div class="category-card glass-panel" *ngFor="let cat of displayCategories()">
+        <div class="cat-image-container">
+          <img [src]="cat.image" [alt]="cat.title" class="cat-img" />
+          <div class="cat-overlay-gradient"></div>
+        </div>
+        <div class="cat-content">
+          <h3>{{ cat.title }}</h3>
+          <p>{{ cat.description }}</p>
+          <a mat-stroked-button routerLink="/shop" [queryParams]="{category: cat.queryParam}" class="cat-explore-btn">
+            <span>Explore Designs</span>
+            <lucide-icon name="arrow-right" class="btn-icon-right"></lucide-icon>
+          </a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="popular-showcase-section">
+    <div class="section-header-centered">
+      <span class="section-tag">Featured Files</span>
+      <h2 class="section-title">Popular Embroidery Showcase</h2>
+    </div>
+
+    <div class="showcase-tabs-container glass-panel">
+      <mat-tab-group dynamicHeight animationDuration="300ms" class="custom-mat-tab-group">
+        <mat-tab label="Featured Designs">
+          <ng-template matTabContent>
+            <div class="tab-products-grid">
+              <div class="product-showcase-card glass-panel" *ngFor="let prod of featuredProducts()">
+                <div class="prod-image-wrapper">
+                  <img [src]="prod.image" [alt]="prod.name" />
+                  <span class="badge downloads-badge">{{ prod.badge }}</span>
+                </div>
+                <div class="prod-info">
+                  <h3>{{ prod.name }}</h3>
+                  <div class="prod-footer">
+                    <span class="price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
+                    <a mat-flat-button color="primary" [routerLink]="['/monogram', prod.id]" class="view-btn">Get File</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ng-template>
+        </mat-tab>
+        <mat-tab label="New Arrivals">
+          <ng-template matTabContent>
+            <div class="tab-products-grid">
+              <div class="product-showcase-card glass-panel" *ngFor="let prod of newArrivalProducts()">
+                <div class="prod-image-wrapper">
+                  <img [src]="prod.image" [alt]="prod.name" />
+                  <span class="badge new-badge">{{ prod.badge }}</span>
+                </div>
+                <div class="prod-info">
+                  <h3>{{ prod.name }}</h3>
+                  <div class="prod-footer">
+                    <span class="price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
+                    <a mat-flat-button color="primary" [routerLink]="['/monogram', prod.id]" class="view-btn">Get File</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ng-template>
+        </mat-tab>
+        <mat-tab label="Trending">
+          <ng-template matTabContent>
+            <div class="tab-products-grid">
+              <div class="product-showcase-card glass-panel" *ngFor="let prod of popularPickProducts()">
+                <div class="prod-image-wrapper">
+                  <img [src]="prod.image" [alt]="prod.name" />
+                  <span class="badge trending-badge">{{ prod.badge }}</span>
+                </div>
+                <div class="prod-info">
+                  <h3>{{ prod.name }}</h3>
+                  <div class="prod-footer">
+                    <span class="price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
+                    <a mat-flat-button color="primary" [routerLink]="['/monogram', prod.id]" class="view-btn">Get File</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </ng-template>
+        </mat-tab>
+      </mat-tab-group>
+    </div>
+  </section>
+
+  <section class="customer-results-gallery">
+    <div class="section-header-centered">
+      <span class="section-tag">Production Proof</span>
+      <h2 class="section-title">From Plain to Premium</h2>
+    </div>
+    <div class="results-grid">
+      <div class="result-card glass-panel" *ngFor="let res of customerResults">
+        <div class="b-a-title-row">
+          <h3>{{ res.title }}</h3>
+          <p>{{ res.description }}</p>
+        </div>
+        <div class="embroidered-preview-container visual-result">
+          <img src="/assets/images/heritage/agbada_kings_drum_monogram_1780995824425.png" alt="Embroidered Finish" *ngIf="res.title.includes('Agbada')" />
+          <img src="/assets/images/heritage/aso_oke_alaari_monogram_1780995889110.png" alt="Royal Slipper Monogram" *ngIf="res.title.includes('Slippers')" />
+          <img src="/assets/images/heritage/imperial_wreath_monogram_1780993449775.png" alt="Monogrammed Towel" *ngIf="res.title.includes('Towel')" />
+        </div>
+      </div>
+    </div>
+  </section>
+</div>

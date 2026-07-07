@@ -1,0 +1,362 @@
+import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { MatCardModule } from '@angular/material/card';
+import { MatButtonModule } from '@angular/material/button';
+import { MonogramBaseService } from '../../services/monogram.base.service';
+import { PurchaseBaseService } from '../../services/purchase.base.service';
+import { AuthBaseService } from '../../services/auth.base.service';
+import { Monogram, Purchase, UserProfile } from '../../models/types';
+import { PricePipe } from '../../pipes/price.pipe';
+import { environment } from '../../../environments/environment';
+import { Subscription, combineLatest } from 'rxjs';
+import { 
+  LucideAngularModule, 
+  ArrowLeft, 
+  MessageSquare, 
+  Download, 
+  FileText, 
+  CheckCircle, 
+  Clock, 
+  Sparkles, 
+  Grid,
+  Zap
+} from 'lucide-angular';
+
+@Component({
+  selector: 'app-monogram-detail',
+  standalone: true,
+  imports: [
+    CommonModule,
+    RouterLink,
+    MatCardModule,
+    MatButtonModule,
+    LucideAngularModule,
+    PricePipe
+  ],
+  template: `
+    <div class="detail-container" *ngIf="monogram(); else loadingOrError">
+      <!-- Back button -->
+      <a routerLink="/" class="back-link">
+        <lucide-icon name="arrow-left" class="back-icon"></lucide-icon>
+        <span>Back to Catalog</span>
+      </a>
+
+      <!-- Split Layout -->
+      <div class="detail-grid">
+        <!-- Left: Image Showcase -->
+        <div class="image-showcase glass-panel">
+          <div class="image-frame">
+            <img [src]="monogram()?.thumbnailUrl" [alt]="monogram()?.name" class="detail-image">
+            <div class="watermark-tag">
+              <lucide-icon name="sparkles" class="tag-icon"></lucide-icon>
+              <span>Protected Preview</span>
+            </div>
+          </div>
+          <div class="watermark-banner">
+            <span>Watermarks will be completely removed upon download validation.</span>
+          </div>
+        </div>
+
+        <!-- Right: Metadata & Actions -->
+        <div class="info-showcase glass-panel">
+          <div class="info-header">
+            <div class="product-badge">{{ monogram()?.category }}</div>
+            <h1 class="product-title gradient-text">{{ monogram()?.name }}</h1>
+            
+            <div class="recommended-tags-row" *ngIf="monogram()?.tags?.length">
+              <span class="tag-badge" *ngFor="let tag of monogram()?.tags">
+                {{ tag }}
+              </span>
+            </div>
+
+            <p class="monogram-id">Design ID: <span class="mono-code">{{ monogram()?.id }}</span></p>
+          </div>
+
+          <div class="price-box">
+            <span class="price-label">Purchase Price</span>
+            <span class="price-value">{{ monogram()?.price | appPrice }}</span>
+          </div>
+
+          <div class="info-tabs">
+            <div class="tab-content">
+              <h3 class="section-title">Description</h3>
+              <p class="description-text">{{ monogram()?.description }}</p>
+
+              <h3 class="section-title">Stitch Specifications</h3>
+              <div class="specs-grid">
+                <div class="spec-card">
+                  <span class="spec-label">File Formats</span>
+                  <span class="spec-value">{{ formatFormats(monogram()) }}</span>
+                </div>
+                <div class="spec-card">
+                  <span class="spec-label">Optimal Size</span>
+                  <span class="spec-value">{{ monogram()?.dimensions || '4" x 4" (Standard)' }}</span>
+                </div>
+                <div class="spec-card">
+                  <span class="spec-label">Stitch Count</span>
+                  <span class="spec-value">{{ monogram()?.stitchCount ? (monogram()?.stitchCount | number) : 'Contact Admin' }}</span>
+                </div>
+                <div class="spec-card">
+                  <span class="spec-label">Stitch Density</span>
+                  <span class="spec-value">{{ monogram()?.stitchDensity || 'High Density Column' }}</span>
+                </div>
+                <div class="spec-card">
+                  <span class="spec-label">Optimized For</span>
+                  <span class="spec-value">{{ formatFabrics(monogram()?.optimalFabric) }}</span>
+                </div>
+                <div class="spec-card" *ngIf="monogram()?.colorCount">
+                  <span class="spec-label">Thread Colors</span>
+                  <span class="spec-value">{{ monogram()?.colorCount }}</span>
+                </div>
+                <div class="spec-card" *ngIf="monogram()?.hoopSize">
+                  <span class="spec-label">Min. Hoop Size</span>
+                  <span class="spec-value">{{ monogram()?.hoopSize }}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Purchase Call-To-Action Desk -->
+          <div class="cta-deck">
+            <ng-container *ngIf="currentUser(); else guestCta">
+              <!-- Case 1: Already Purchased and Approved -->
+              <div *ngIf="purchase()?.paid" class="cta-approved glass-panel">
+                <div class="status-indicator success">
+                  <lucide-icon name="check-circle" class="status-icon"></lucide-icon>
+                  <div>
+                    <h4>Purchase Approved</h4>
+                    <p>Your download of the clean files is fully unlocked.</p>
+                  </div>
+                </div>
+                <button 
+                  mat-flat-button 
+                  (click)="downloadOriginalFile()" 
+                  [disabled]="isActionLoading()"
+                  class="download-btn full-width">
+                  <lucide-icon name="download" class="btn-icon"></lucide-icon>
+                  <span>{{ isActionLoading() ? 'Preparing Clean File...' : 'Download Clean DST/PES' }}</span>
+                </button>
+              </div>
+
+              <!-- Case 2: Purchase Requested but Pending Payment Approval -->
+              <div *ngIf="purchase() && !purchase()?.paid" class="cta-pending glass-panel">
+                <div class="status-indicator warning">
+                  <lucide-icon name="clock" class="status-icon"></lucide-icon>
+                  <div>
+                    <h4>Order Awaiting Approval</h4>
+                    <p>Order registered. Send payment and notify admin for instant download.</p>
+                  </div>
+                </div>
+                <div class="pending-actions">
+                  <a 
+                    mat-flat-button 
+                    [href]="getWhatsAppLink()" 
+                    target="_blank" 
+                    class="whatsapp-btn full-width">
+                    <lucide-icon name="message-square" class="btn-icon"></lucide-icon>
+                    <span>Send Payment Proof (WhatsApp)</span>
+                  </a>
+                </div>
+              </div>
+
+              <!-- Case 3: Logged in, Not Purchased Yet -->
+              <div *ngIf="!purchase()" class="cta-buy">
+                <button 
+                  mat-flat-button 
+                  (click)="buyViaWhatsApp()" 
+                  [disabled]="isActionLoading()"
+                  class="order-btn full-width">
+                  <lucide-icon name="message-square" class="btn-icon"></lucide-icon>
+                  <span>{{ isActionLoading() ? 'Registering Order...' : 'Order via WhatsApp' }}</span>
+                </button>
+                <p class="cta-hint text-muted">
+                  Clicking triggers instant local order registration and opens our verified WhatsApp channel for payment coordinates.
+                </p>
+              </div>
+            </ng-container>
+
+            <!-- Case 4: Not Signed In -->
+            <ng-template #guestCta>
+              <div class="cta-guest glass-panel">
+                <lucide-icon name="sparkles" class="guest-icon"></lucide-icon>
+                <p class="guest-text">Sign in to purchase designs, track your order receipts, and download premium files instantly.</p>
+                <button 
+                  mat-flat-button 
+                  color="primary" 
+                  (click)="goToLogin()" 
+                  class="signin-btn full-width">
+                  <span>Sign In to Purchase</span>
+                </button>
+              </div>
+            </ng-template>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Loading / Error states -->
+    <ng-template #loadingOrError>
+      <div class="loading-container glass-panel" *ngIf="isLoading()">
+        <div class="spinner"></div>
+        <p>Loading premium monogram details...</p>
+      </div>
+      
+      <div class="error-container glass-panel" *ngIf="!isLoading()">
+        <lucide-icon name="alert-triangle" class="error-icon"></lucide-icon>
+        <h3>Monogram Not Found</h3>
+        <p class="text-muted">The requested monogram could not be retrieved from the catalog.</p>
+        <button mat-flat-button color="primary" routerLink="/" class="back-home-btn">
+          Back to Home
+        </button>
+      </div>
+    </ng-template>
+  `,
+  styleUrl: './monogram-detail.component.scss'
+})
+export class MonogramDetailComponent implements OnInit, OnDestroy {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  private readonly monogramService = inject(MonogramBaseService);
+  private readonly purchaseService = inject(PurchaseBaseService);
+  private readonly authService = inject(AuthBaseService);
+
+  formatFabrics(fabrics: string[] | string | undefined): string {
+    if (!fabrics) return 'Linens, Jackets, Shirts';
+    if (Array.isArray(fabrics)) {
+      return fabrics.length > 0 ? fabrics.join(', ') : 'Linens, Jackets, Shirts';
+    }
+    return fabrics;
+  }
+
+  formatFormats(mono: Monogram | null | undefined): string {
+    if (!mono) return 'DST, PES, EXP';
+    if (mono.availableFormats && mono.availableFormats.length > 0) {
+      return mono.availableFormats.join(', ');
+    }
+    // Fallback to the extension of the original file if no explicit list
+    const ext = mono.originalFileName?.split('.')?.pop()?.toUpperCase();
+    return ext === 'ZIP' ? 'Multiple Formats' : (ext || 'DST, PES, EXP');
+  }
+
+  readonly monogram = signal<Monogram | null>(null);
+  readonly currentUser = signal<UserProfile | null>(null);
+  readonly purchase = signal<Purchase | null>(null);
+  readonly isLoading = signal<boolean>(true);
+  readonly isActionLoading = signal<boolean>(false);
+
+  private sub: Subscription | null = null;
+  private monogramId: string = '';
+
+  ngOnInit(): void {
+    this.monogramId = this.route.snapshot.paramMap.get('id') || '';
+    if (!this.monogramId) {
+      this.isLoading.set(false);
+      return;
+    }
+
+    // Record detail page view impression
+    void this.monogramService.incrementViews(this.monogramId);
+
+    // Subscribe to both auth status and monogram details
+    this.sub = combineLatest([
+      this.authService.getCurrentUser(),
+      this.monogramService.getMonogram(this.monogramId)
+    ]).subscribe({
+      next: ([user, mono]) => {
+        this.currentUser.set(user);
+        this.monogram.set(mono);
+        this.isLoading.set(false);
+
+        // If logged in and monogram is found, subscribe to purchases
+        if (user && mono) {
+          this.subscribeToPurchase(user.uid, mono.id);
+        } else {
+          this.purchase.set(null);
+        }
+      },
+      error: (err) => {
+        console.error('Failed to resolve monogram/user combination:', err);
+        this.isLoading.set(false);
+      }
+    });
+  }
+
+  private purchaseSub: Subscription | null = null;
+  private subscribeToPurchase(userId: string, monogramId: string): void {
+    if (this.purchaseSub) {
+      this.purchaseSub.unsubscribe();
+    }
+
+    this.purchaseSub = this.purchaseService.getPurchasesForUser(userId).subscribe({
+      next: (list) => {
+        const found = list.find(p => p.monogramId === monogramId);
+        this.purchase.set(found || null);
+      },
+      error: (err) => {
+        console.error('Failed to subscribe to purchases:', err);
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    if (this.sub) this.sub.unsubscribe();
+    if (this.purchaseSub) this.purchaseSub.unsubscribe();
+  }
+
+  getWhatsAppLink(): string {
+    const mono = this.monogram();
+    const user = this.currentUser();
+    if (!mono || !user) return '#';
+
+    const phone = (environment.whatsappPhone || '2348000000000').replace(/\D/g, ''); 
+    const symbol = environment.currencySymbol || '$';
+    const text = encodeURIComponent(
+      `Hi! I am interested in purchasing the monogram *${mono.name}* (ID: *${mono.id}*) for *${symbol}${mono.price.toFixed(2)}*.\n` +
+      `My registered email is: *${user.email}*.\n` +
+      `Please send payment instructions and details to approve my download.`
+    );
+    
+    return `https://wa.me/${phone}?text=${text}`;
+  }
+
+  async buyViaWhatsApp(): Promise<void> {
+    const mono = this.monogram();
+    if (!mono) return;
+
+    this.isActionLoading.set(true);
+    try {
+      // 1. Instantly register the purchase in database (pending state)
+      await this.purchaseService.requestPurchase(mono);
+      
+      // 2. Direct browser to WhatsApp text thread
+      const url = this.getWhatsAppLink();
+      window.open(url, '_blank');
+    } catch (err: any) {
+      console.error(err);
+      alert('Order registration failed: ' + err.message);
+    } finally {
+      this.isActionLoading.set(false);
+    }
+  }
+
+  async downloadOriginalFile(): Promise<void> {
+    const mono = this.monogram();
+    if (!mono) return;
+
+    this.isActionLoading.set(true);
+    try {
+      await this.monogramService.downloadOriginalFile(mono);
+    } catch (err: any) {
+      console.error(err);
+      alert('Download execution failed: ' + err.message);
+    } finally {
+      this.isActionLoading.set(false);
+    }
+  }
+
+  goToLogin(): void {
+    // Navigate to login page
+    this.router.navigate(['/login']);
+  }
+}

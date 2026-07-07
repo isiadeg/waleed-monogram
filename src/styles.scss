@@ -1,0 +1,158 @@
+@use '@angular/material' as mat;
+
+@include mat.core();
+
+// Custom Material 3 Light Theme
+$light-theme: mat.define-theme((color: (theme-type: light,
+      )));
+
+// Custom Material 3 Dark Theme
+$dark-theme: mat.define-theme((color: (theme-type: dark,
+      )));
+
+// Apply default light theme variables globally
+html {
+  @include mat.all-component-themes($light-theme);
+
+  // Custom global theme variables (Light Mode)
+  --bg-color: #fafafa;
+  --surface-color: #ffffff;
+  --text-color: #1e293b;
+  --text-muted: #64748b;
+  --border-color: #e2e8f0;
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-border: rgba(226, 232, 240, 0.8);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+
+  // Gold metallic variables
+  --gold-metallic-primary: #d4af37;
+  --gold-metallic-glow: rgba(212, 175, 55, 0.4);
+  --gold-metallic-gradient: linear-gradient(135deg, #fff3b0 0%, #d4af37 40%, #aa7c11 80%, #6f4e00 100%);
+
+  // Slideshow dot colors (theme-aware)
+  --slideshow-dot-bg: rgba(0, 0, 0, 0.35);
+  --slideshow-dot-hover: rgba(0, 0, 0, 0.6);
+
+  transition: background-color 0.3s ease, color 0.3s ease;
+  scroll-behavior: smooth;
+  font-family: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  height: 100%;
+}
+
+// Apply dark theme variables when .dark-theme is present
+.dark-theme {
+  @include mat.all-component-colors($dark-theme);
+
+  // Custom global theme variables (Dark Mode)
+  --bg-color: #0f172a;
+  --surface-color: #1e293b;
+  --text-color: #f8fafc;
+  --text-muted: #94a3b8;
+  --border-color: #334155;
+  --glass-bg: rgba(30, 41, 59, 0.7);
+  --glass-border: rgba(51, 65, 85, 0.8);
+  --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.5);
+  --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.3), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.4), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
+  // Slideshow dot colors for dark theme
+  --slideshow-dot-bg: rgba(255, 255, 255, 0.4);
+  --slideshow-dot-hover: rgba(255, 255, 255, 0.8);
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  background-color: var(--bg-color);
+  color: var(--text-color);
+  font-family: inherit;
+  overflow-x: hidden;
+}
+
+// Premium visual styles & global resets
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+// Custom Premium Scrollbars
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-color);
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+// Utilities
+.glass-panel {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--shadow-md);
+}
+
+.gradient-text {
+  background: linear-gradient(135deg, #6366f1 0%, #a855f7 50%, #ec4899 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.text-muted {
+  color: var(--text-muted);
+}
+
+.hover-lift {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+
+  &:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-lg);
+  }
+}
+
+.flex-grow {
+  flex: 1 1 auto;
+}
+
+.mdc-button .mdc-button__label {
+  position: relative;
+  display: flex;
+  width: max-content;
+  gap: 12px;
+  padding: 8px 0px;
+  align-items: center;
+}
+
+lucide-icon.btn-icon {
+  width: max-content !important;
+  // height: max-content !important;
+  height: 24px !important;
+}
+
+.col-status .status-badge {
+  gap: 12px !important;
+
+  lucide-icon {
+    width: max-content !important;
+    height: max-content !important;
+  }
+}
+.purchases-grid .card-status-badge .badge-icon{
+ height: unset !important;
+ margin-right: 10px;;
+} 
