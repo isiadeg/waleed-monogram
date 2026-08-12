@@ -34,7 +34,7 @@ import { LucideAngularModule } from 'lucide-angular';
         </mat-card-header>
 
         <mat-card-content class="auth-content">
-          <form *ngIf="!needsVerification()" #loginForm="ngForm" (ngSubmit)="onSubmit(loginForm.value)" class="auth-form">
+          <form #loginForm="ngForm" (ngSubmit)="onSubmit(loginForm.value)" class="auth-form">
             <div *ngIf="errorMessage()" class="error-banner">
               {{ errorMessage() }}
             </div>
@@ -78,24 +78,10 @@ import { LucideAngularModule } from 'lucide-angular';
               class="submit-btn full-width">
               {{ isLoading() ? 'Signing In...' : 'Sign In' }}
             </button>
-
           </form>
-
-          <!-- Needs Verification State -->
-          <div *ngIf="needsVerification()" class="success-state text-center" style="padding: 2rem 0;">
-            <p style="margin-bottom: 1.5rem; color: var(--text-color);">
-              Your email hasn't been verified yet. Please check your inbox or click below to resend the verification link.
-            </p>
-            <button mat-flat-button color="primary" (click)="resendEmail()" [disabled]="isLoading()" class="full-width" style="margin-bottom: 1rem;">
-              {{ isLoading() ? 'Sending...' : 'Resend Verification Email' }}
-            </button>
-            <button mat-stroked-button (click)="needsVerification.set(false)" class="full-width">
-              Back to Login
-            </button>
-          </div>
         </mat-card-content>
 
-        <mat-card-actions *ngIf="!needsVerification()" class="auth-actions">
+        <mat-card-actions class="auth-actions">
           <p class="auth-footer text-muted">
             Don't have an account? 
             <a routerLink="/register" class="auth-link">Create one here</a>
@@ -112,41 +98,18 @@ export class LoginComponent {
 
   readonly isLoading = signal<boolean>(false);
   readonly errorMessage = signal<string | null>(null);
-  readonly needsVerification = signal<boolean>(false);
-  readonly unverifiedEmail = signal<string>('');
 
   async onSubmit(formValue: any): Promise<void> {
     const { email, password } = formValue;
     this.isLoading.set(true);
     this.errorMessage.set(null);
-    this.unverifiedEmail.set(email);
 
     try {
       await this.authService.login(email, password);
       this.router.navigate(['/']);
     } catch (error: any) {
       console.error(error);
-      if (error.message === 'Email not confirmed') {
-        this.needsVerification.set(true);
-      } else {
-        this.errorMessage.set(error.message || 'Failed to login. Please try again.');
-      }
-    } finally {
-      this.isLoading.set(false);
-    }
-  }
-
-  async resendEmail(): Promise<void> {
-    this.isLoading.set(true);
-    this.errorMessage.set(null);
-    try {
-      if (typeof this.authService.resendVerificationEmail === 'function') {
-        await this.authService.resendVerificationEmail(this.unverifiedEmail());
-        alert('A new verification email has been sent to your inbox!');
-      }
-    } catch (error: any) {
-      console.error(error);
-      this.errorMessage.set('Failed to resend email. Please try again later.');
+      this.errorMessage.set(error.message || 'Failed to login. Please try again.');
     } finally {
       this.isLoading.set(false);
     }

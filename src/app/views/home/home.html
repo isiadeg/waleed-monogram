@@ -1,28 +1,52 @@
 <div class="home-page-container visual-home">
   <section class="hero-split-section visual-hero">
-    <div class="hero-left-content">
-      <div class="tagline-badge">
+    <div class="hero-left-content" style="margin-bottom: 114px !important;">
+      <!-- <div class="tagline-badge">
         <lucide-icon name="sparkles" class="badge-icon"></lucide-icon>
         <span>Premium Digital Embroidery Designs</span>
+      </div> -->
+      <div class="hero-title-lockup">
+        <h1 class="hero-title">
+          Premium  <span class="gradient-text">Embroidery</span> Designs
+        </h1>
+        <p class="hero-subtitle">
+         Ready-to-Stitch Files for Professionals
+        </p>
       </div>
-      <h1 class="hero-title">
-        Couture-Grade Embroidery Files <br />
-        <span class="gradient-text">Ready for Your Machine</span>
-      </h1>
-      <p class="hero-subtitle">
-        Browse production-ready digital stitch files engineered for personalized fashion, traditional attire, premium garments, and home textiles. Flawless execution on every embroidery machine.
-      </p>
+
+      <ul class="hero-features-list">
+        <li>
+          <lucide-icon name="check-circle" class="check-icon"></lucide-icon>
+          <span>Instant Download</span>
+        </li>
+        <li>
+          <lucide-icon name="check-circle" class="check-icon"></lucide-icon>
+          <span>Clean Digitizing</span>
+        </li>
+        <li>
+          <lucide-icon name="check-circle" class="check-icon"></lucide-icon>
+          <span>Commercial Use</span>
+        </li>
+        <li>
+          <lucide-icon name="check-circle" class="check-icon"></lucide-icon>
+          <span>Custom Orders Available</span>
+        </li>
+      </ul>
+
       <div class="hero-cta-group">
-        <a mat-flat-button color="primary" routerLink="/shop" class="primary-cta-btn">
-          <lucide-icon name="shopping-bag" class="btn-icon"></lucide-icon>
-          <span>Browse Designs</span>
+        <a mat-flat-button color="primary" 
+        style="font-family: inherit;"
+        routerLink="/shop" class="primary-cta-btn">
+             <span style="font-family: inherit;">Browse Designs</span>
         </a>
-        <a mat-stroked-button routerLink="/about" fragment="order-workflow" class="secondary-cta-btn">
-          <lucide-icon name="award" class="btn-icon"></lucide-icon>
-          <span>How It Works</span>
+        <!-- <a mat-stroked-button routerLink="/about" fragment="order-workflow" class="secondary-cta-btn"> -->
+          <!-- <lucide-icon name="award" class="btn-icon"></lucide-icon>
+          <span>How It Works</span> -->
+        <a mat-stroked-button routerLink="/custom-design" class="secondary-cta-btn">
+          <span style="font-family: inherit;">Request Custom Design</span>
         </a>
-      </div>
-      <div class="machine-compatibility-minimal">
+      
+      <!-- <div class="machine-compatibility-minimal">
         <span class="label">Formats:</span>
         <span class="format-tag">.DST</span>
         <span class="format-tag">.PES</span>
@@ -30,6 +54,7 @@
         <span class="format-tag">.JEF</span>
         <span class="format-tag">.EMB</span>
         <span class="format-tag">.EMX</span>
+      </div> -->
       </div>
     </div>
 
@@ -61,11 +86,16 @@
     </div>
   </section>
 
+  <!-- 
   <section class="design-wall-section">
     <div class="section-header-centered">
       <span class="section-tag">Design Gallery</span>
       <h2 class="section-title">Find the Right Look for Your Next Piece</h2>
       <p class="section-subtitle">Explore embroidery styles for initials, borders, floral details, geometric finishes, and traditional garments.</p>
+      <div class="scroll-controls mobile-only">
+        <button (click)="scrollSection(designGrid, 'left')"><lucide-icon name="chevron-left"></lucide-icon></button>
+        <button (click)="scrollSection(designGrid, 'right')"><lucide-icon name="chevron-right"></lucide-icon></button>
+      </div>
     </div>
 
     <div class="home-source-toggle glass-panel" *ngIf="isAdmin$ | async">
@@ -84,27 +114,32 @@
       </button>
     </div>
 
-    <div class="design-wall-grid">
-      <!-- Two Large Featured Design Tiles -->
-      <a [routerLink]="slide.monogramId ? ['/monogram', slide.monogramId] : '/shop'" class="design-tile large glass-panel" *ngFor="let slide of displaySlides().slice(0, 2)">
+    <div class="design-wall-grid" #designGrid>
+      ~ One Tall Featured Design Tile ~
+      <a [routerLink]="slide.monogramId ? ['/monogram', slide.monogramId] : '/shop'" class="design-tile tall glass-panel" *ngFor="let slide of displaySlides().slice(0, 1)">
         <img [src]="slide.image" [alt]="slide.name" />
         <span>{{ slide.name }}</span>
       </a>
-      <!-- Four Normal Featured Design Tiles -->
-      <a [routerLink]="slide.monogramId ? ['/monogram', slide.monogramId] : '/shop'" class="design-tile glass-panel" *ngFor="let slide of displaySlides().slice(2, 6)">
+      ~ Six Normal Featured Design Tiles ~
+      <a [routerLink]="slide.monogramId ? ['/monogram', slide.monogramId] : '/shop'" class="design-tile glass-panel" *ngFor="let slide of displaySlides().slice(1, 7)">
         <img [src]="slide.image" [alt]="slide.name" />
         <span>{{ slide.name }}</span>
       </a>
     </div>
   </section>
+  -->
 
-  <section class="categories-section">
+  <!-- <section class="categories-section">
     <div class="section-header-centered">
       <span class="section-tag">Shop by Category</span>
       <h2 class="section-title">Browse Designs by Style</h2>
+      <div class="scroll-controls mobile-only">
+        <button (click)="scrollSection(categoriesGrid, 'left')"><lucide-icon name="chevron-left"></lucide-icon></button>
+        <button (click)="scrollSection(categoriesGrid, 'right')"><lucide-icon name="chevron-right"></lucide-icon></button>
+      </div>
     </div>
 
-    <div class="categories-grid">
+    <div class="categories-grid" #categoriesGrid [class.centered-grid]="displayCategories().length <= 2">
       <div class="category-card glass-panel" *ngFor="let cat of displayCategories()">
         <div class="cat-image-container">
           <img [src]="cat.image" [alt]="cat.title" class="cat-img" />
@@ -120,94 +155,39 @@
         </div>
       </div>
     </div>
-  </section>
+  </section> -->
 
   <section class="popular-showcase-section">
     <div class="section-header-centered">
-      <span class="section-tag">Featured Files</span>
-      <h2 class="section-title">Popular Embroidery Showcase</h2>
-    </div>
-
-    <div class="showcase-tabs-container glass-panel">
-      <mat-tab-group dynamicHeight animationDuration="300ms" class="custom-mat-tab-group">
-        <mat-tab label="Featured Designs">
-          <ng-template matTabContent>
-            <div class="tab-products-grid">
-              <div class="product-showcase-card glass-panel" *ngFor="let prod of featuredProducts()">
-                <div class="prod-image-wrapper">
-                  <img [src]="prod.image" [alt]="prod.name" />
-                  <span class="badge downloads-badge">{{ prod.badge }}</span>
-                </div>
-                <div class="prod-info">
-                  <h3>{{ prod.name }}</h3>
-                  <div class="prod-footer">
-                    <span class="price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
-                    <a mat-flat-button color="primary" [routerLink]="['/monogram', prod.id]" class="view-btn">Get File</a>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </ng-template>
-        </mat-tab>
-        <mat-tab label="New Arrivals">
-          <ng-template matTabContent>
-            <div class="tab-products-grid">
-              <div class="product-showcase-card glass-panel" *ngFor="let prod of newArrivalProducts()">
-                <div class="prod-image-wrapper">
-                  <img [src]="prod.image" [alt]="prod.name" />
-                  <span class="badge new-badge">{{ prod.badge }}</span>
-                </div>
-                <div class="prod-info">
-                  <h3>{{ prod.name }}</h3>
-                  <div class="prod-footer">
-                    <span class="price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
-                    <a mat-flat-button color="primary" [routerLink]="['/monogram', prod.id]" class="view-btn">Get File</a>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </ng-template>
-        </mat-tab>
-        <mat-tab label="Trending">
-          <ng-template matTabContent>
-            <div class="tab-products-grid">
-              <div class="product-showcase-card glass-panel" *ngFor="let prod of popularPickProducts()">
-                <div class="prod-image-wrapper">
-                  <img [src]="prod.image" [alt]="prod.name" />
-                  <span class="badge trending-badge">{{ prod.badge }}</span>
-                </div>
-                <div class="prod-info">
-                  <h3>{{ prod.name }}</h3>
-                  <div class="prod-footer">
-                    <span class="price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
-                    <a mat-flat-button color="primary" [routerLink]="['/monogram', prod.id]" class="view-btn">Get File</a>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </ng-template>
-        </mat-tab>
-      </mat-tab-group>
-    </div>
-  </section>
-
-  <section class="customer-results-gallery">
-    <div class="section-header-centered">
-      <span class="section-tag">Production Proof</span>
-      <h2 class="section-title">From Plain to Premium</h2>
-    </div>
-    <div class="results-grid">
-      <div class="result-card glass-panel" *ngFor="let res of customerResults">
-        <div class="b-a-title-row">
-          <h3>{{ res.title }}</h3>
-          <p>{{ res.description }}</p>
-        </div>
-        <div class="embroidered-preview-container visual-result">
-          <img src="/assets/images/heritage/agbada_kings_drum_monogram_1780995824425.png" alt="Embroidered Finish" *ngIf="res.title.includes('Agbada')" />
-          <img src="/assets/images/heritage/aso_oke_alaari_monogram_1780995889110.png" alt="Royal Slipper Monogram" *ngIf="res.title.includes('Slippers')" />
-          <img src="/assets/images/heritage/imperial_wreath_monogram_1780993449775.png" alt="Monogrammed Towel" *ngIf="res.title.includes('Towel')" />
-        </div>
+      <span class="section-tag">Featured Collections</span>
+      <h2 class="section-title">Explore by Category</h2>
+      
+      <div class="chip-tabs">
+        <button class="chip" [class.active]="activeTab() === 'featured'" (click)="setTab('featured')">Featured</button>
+        <button class="chip" [class.active]="activeTab() === 'new'" (click)="setTab('new')">New Arrivals</button>
+        <button class="chip" [class.active]="activeTab() === 'trending'" (click)="setTab('trending')">Trending</button>
+        <button class="chip" [class.active]="activeTab() === 'kaftan'" (click)="setTab('kaftan')">Kaftans</button>
       </div>
     </div>
+
+    <div class="scroll-controls mobile-only" style="margin-bottom: 24px; padding: 0 16px; justify-content: flex-end; width: 100%;">
+      <button (click)="scrollSection(activeGrid, 'left')" aria-label="Previous"><lucide-icon name="chevron-left"></lucide-icon></button>
+      <button (click)="scrollSection(activeGrid, 'right')" aria-label="Next"><lucide-icon name="chevron-right"></lucide-icon></button>
+    </div>
+
+    <div class="tab-products-grid minimal-grid" #activeGrid>
+      <a [routerLink]="['/monogram', prod.id]" class="product-minimal-card" *ngFor="let prod of currentTabProducts()">
+        <div class="prod-image-wrapper">
+          <img [src]="prod.image" [alt]="prod.name" />
+          <span class="badge trending-badge" *ngIf="prod.badge">{{ prod.badge }}</span>
+        </div>
+        <div class="prod-info-minimal">
+          <h3 class="minimal-name">{{ prod.name }}</h3>
+          <span class="minimal-price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
+        </div>
+      </a>
+    </div>
   </section>
+
+
 </div>

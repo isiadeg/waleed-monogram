@@ -176,13 +176,6 @@ export class SupabaseMonogramService extends MonogramBaseService {
     if (error) throw error;
   }
 
-  async incrementViews(id: string): Promise<void> {
-    // Optional
-  }
-
-  async incrementPurchaseCount(id: string): Promise<void> {
-    // Optional
-  }
 
   private mapMonogram(d: any): Monogram {
     return {
@@ -207,5 +200,24 @@ export class SupabaseMonogramService extends MonogramBaseService {
       views: 0,
       purchaseCount: 0
     };
+  }
+
+  async incrementViews(id: string): Promise<void> {
+    const { error } = await this.supabase.client.rpc('increment_monogram_views', { row_id: id });
+    if (error) console.error('Failed to increment views', error);
+  }
+
+  async incrementPurchaseCount(id: string): Promise<void> {
+    const { error } = await this.supabase.client.rpc('increment_monogram_purchase', { row_id: id });
+    if (error) console.error('Failed to increment purchase count', error);
+  }
+
+  async updateMonogramsCategory(oldName: string, newName: string): Promise<void> {
+    const { error } = await this.supabase.client
+      .from('monograms')
+      .update({ category: newName })
+      .eq('category', oldName);
+      
+    if (error) throw error;
   }
 }

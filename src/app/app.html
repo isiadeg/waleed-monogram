@@ -11,13 +11,21 @@
       <span class="logo-text gradient-text">Monogram Store</span>
     </div>
 
-    <div class="nav-links">
+    <div class="nav-links" style="font-family: Outfit !important;">
       <a routerLink="/shop" routerLinkActive="active-link" class="nav-item">
         Catalog
       </a>
 
       <a routerLink="/about" routerLinkActive="active-link" class="nav-item">
         About
+      </a>
+
+      <a routerLink="/custom-design" routerLinkActive="active-link" class="nav-item">
+        Custom Design
+      </a>
+
+      <a routerLink="/physical-embroidery" routerLinkActive="active-link" class="nav-item">
+        Physical Embroidery
       </a>
       
       <ng-container *ngIf="currentUser$ | async as user">
@@ -41,18 +49,22 @@
         <lucide-icon [name]="isDarkMode() ? 'sun' : 'moon'" class="theme-icon"></lucide-icon>
       </button>
 
-      <!-- User Auth Panel -->
+      <!-- User Auth Panel (Dropdown) -->
       <ng-container *ngIf="currentUser$ | async as user; else anonymous">
-        <div class="user-info">
+        <button mat-icon-button [matMenuTriggerFor]="userMenu" class="user-menu-btn" aria-label="User menu">
           <lucide-icon name="user" class="user-icon"></lucide-icon>
-          <span class="user-email">{{ user.email }}</span>
-        </div>
-        <button mat-stroked-button (click)="logout()" class="logout-btn">
-          <lucide-icon name="log-out" class="btn-icon"></lucide-icon>
-          <span>Logout</span>
         </button>
+        <mat-menu #userMenu="matMenu">
+          <div class="menu-header">
+            <span class="menu-email">{{ user.email }}</span>
+          </div>
+          <button mat-menu-item (click)="logout()">
+            <lucide-icon name="log-out" class="menu-icon" [size]="18" style="margin-right: 8px; vertical-align: middle;"></lucide-icon>
+            <span>Logout</span>
+          </button>
+        </mat-menu>
       </ng-container>
-      
+
       <ng-template #anonymous>
         <a mat-flat-button color="primary" routerLink="/login" class="login-btn">
           <span>Sign In</span>
@@ -74,11 +86,7 @@
   </main>
 
   <!-- Footer -->
-  <footer class="app-footer">
-    <div class="footer-content">
-      <p>&copy; 2026 Monogram Store. All designs copy protected. Order directly via WhatsApp.</p>
-    </div>
-  </footer>
+  <app-footer></app-footer>
   <!-- Mobile Responsive Navigation Sidenav Drawer Overlay -->
   <div 
     class="mobile-drawer-overlay" 
@@ -109,6 +117,16 @@
         <a routerLink="/about" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item">
           <lucide-icon name="award" class="drawer-icon"></lucide-icon>
           <span>About</span>
+        </a>
+
+        <a routerLink="/custom-design" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item">
+          <lucide-icon name="edit-2" class="drawer-icon"></lucide-icon>
+          <span>Custom Design</span>
+        </a>
+
+        <a routerLink="/physical-embroidery" routerLinkActive="active-link" (click)="closeMobileMenu()" class="drawer-nav-item">
+          <lucide-icon name="scissors" class="drawer-icon"></lucide-icon>
+          <span>Physical Embroidery</span>
         </a>
         
         <ng-container *ngIf="currentUser$ | async as user">

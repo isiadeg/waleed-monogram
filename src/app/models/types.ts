@@ -35,6 +35,7 @@ export interface Monogram {
 
 export interface Purchase {
   id: string;                 // Compound ID: {userId}_{monogramId}
+  orderId?: string;           // Short unique order ID like ORD-12345
   userId: string;
   userEmail: string;
   monogramId: string;
@@ -51,3 +52,41 @@ export interface HomepageSettings {
   showcaseDesignIds: string[];
 }
 
+export interface AppCategory {
+  id: string;
+  name: string;
+  description: string;
+  imageUrl: string;
+  createdAt: any;
+}
+
+
+export type ServiceRequestType = 'custom_design' | 'physical_embroidery';
+export type ServiceRequestStatus = 'pending_review' | 'priced' | 'paid' | 'completed' | 'cancelled';
+
+export interface ServiceRequest {
+  id: string;
+  userId: string;
+  userEmail: string;
+  customerPhone?: string;
+  type: ServiceRequestType;
+  
+  // Custom Design specific
+  designDescription?: string;
+  referenceImages?: string[]; // Supabase storage URLs
+  finalDesignFileUrl?: string; // Where admin uploads the finished design
+  
+  // Physical Embroidery specific
+  monogramId?: string;
+  monogramName?: string;
+  fabricDetails?: string;
+  
+  status: ServiceRequestStatus;
+  
+  // Admin details
+  adminQuotedPrice?: number;
+  adminNotes?: string;
+  
+  createdAt: any;
+  updatedAt: any;
+}

@@ -1,0 +1,3 @@
+So, you can edit the files you gave to me . there are three files you need, the excel files , the actual digital files (you can just download and zip ti or upload multiple files), and the preview files (can be single, multiples or zip). 
+
+You can also add the same way, You'll see a downloadable template on the website. otherwise, you can use this same excel file but you need to delete the existing content except for the headers

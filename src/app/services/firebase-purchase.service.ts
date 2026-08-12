@@ -49,7 +49,13 @@ export class FirebasePurchaseService extends PurchaseBaseService {
     }
   }
 
-  async requestPurchase(monogram: Monogram): Promise<void> {
+  private generateOrderId(): string {
+    const timePart = Date.now().toString(36).toUpperCase();
+    const randomPart = Math.random().toString(36).substring(2, 6).toUpperCase();
+    return `ORD-${timePart}-${randomPart}`;
+  }
+
+  async requestPurchase(monogram: Monogram): Promise<Purchase> {
     if (this.isMockMode) {
       const storedUser = localStorage.getItem('monogram_mock_current_user');
       if (!storedUser) {
@@ -60,6 +66,7 @@ export class FirebasePurchaseService extends PurchaseBaseService {
       
       const newPurchase: Purchase = {
         id: purchaseId,
+        orderId: this.generateOrderId(),
         userId: user.uid,
         userEmail: user.email,
         monogramId: monogram.id,
@@ -74,7 +81,7 @@ export class FirebasePurchaseService extends PurchaseBaseService {
       localStorage.setItem('monogram_mock_purchases', JSON.stringify(list));
       this.mockPurchasesSubject.next(list);
       await this.monogramService.incrementPurchaseCount(monogram.id);
-      return Promise.resolve();
+      return Promise.resolve(newPurchase);
     }
 
     if (!fbDb || !fbAuth || !fbAuth.currentUser) {
@@ -85,7 +92,10 @@ export class FirebasePurchaseService extends PurchaseBaseService {
     const purchaseId = `${user.uid}_${monogram.id}`;
     const purchaseDocRef = doc(fbDb, 'purchases', purchaseId);
 
+    const orderId = this.generateOrderId();
+
     await setDoc(purchaseDocRef, {
+      orderId: orderId,
       userId: user.uid,
       userEmail: user.email || '',
       monogramId: monogram.id,
@@ -97,6 +107,19 @@ export class FirebasePurchaseService extends PurchaseBaseService {
     });
 
     await this.monogramService.incrementPurchaseCount(monogram.id);
+
+    return {
+      id: purchaseId,
+      orderId: orderId,
+      userId: user.uid,
+      userEmail: user.email || '',
+      monogramId: monogram.id,
+      monogramName: monogram.name,
+      price: Number(monogram.price),
+      paid: false,
+      createdAt: new Date().toISOString(),
+      paidAt: null
+    };
   }
 
   getPurchasesForUser(userId: string): Observable<Purchase[]> {
@@ -118,6 +141,7 @@ export class FirebasePurchaseService extends PurchaseBaseService {
           const data = doc.data();
           purchases.push({
             id: doc.id,
+            orderId: data['orderId'],
             userId: data['userId'],
             userEmail: data['userEmail'],
             monogramId: data['monogramId'],
@@ -156,6 +180,7 @@ export class FirebasePurchaseService extends PurchaseBaseService {
           const data = doc.data();
           purchases.push({
             id: doc.id,
+            orderId: data['orderId'],
             userId: data['userId'],
             userEmail: data['userEmail'],
             monogramId: data['monogramId'],

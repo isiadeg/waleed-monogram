@@ -360,3 +360,34 @@
     color: #ffffff !important;
   }
 }
+.dashboard-tabs {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid var(--border-color);
+  padding-bottom: 12px;
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    padding: 8px 16px;
+    font-size: 1.1rem;
+    font-weight: 500;
+    color: var(--text-color);
+    opacity: 0.6;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    border-radius: 8px;
+
+    &:hover {
+      background: rgba(0,0,0,0.05);
+      opacity: 0.8;
+    }
+
+    &.active {
+      opacity: 1;
+      background: rgba(212, 175, 55, 0.1); /* gold tint */
+      color: var(--primary-color);
+    }
+  }
+}

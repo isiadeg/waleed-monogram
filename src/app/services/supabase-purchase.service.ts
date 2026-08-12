@@ -15,15 +15,23 @@ export class SupabasePurchaseService extends PurchaseBaseService {
     super();
   }
 
-  async requestPurchase(monogram: Monogram): Promise<void> {
+  private generateOrderId(): string {
+    const timePart = Date.now().toString(36).toUpperCase();
+    const randomPart = Math.random().toString(36).substring(2, 6).toUpperCase();
+    return `ORD-${timePart}-${randomPart}`;
+  }
+
+  async requestPurchase(monogram: Monogram): Promise<Purchase> {
     const { data: { session } } = await this.supabase.client.auth.getSession();
     if (!session?.user) throw new Error('User must be logged in to order.');
     
     const user = session.user;
     const purchaseId = `${user.id}_${monogram.id}`;
+    const orderId = this.generateOrderId();
 
     const { error } = await this.supabase.client.from('purchases').insert([{
       id: purchaseId,
+      order_id: orderId,
       user_id: user.id,
       user_email: user.email,
       monogram_id: monogram.id,
@@ -34,6 +42,19 @@ export class SupabasePurchaseService extends PurchaseBaseService {
 
     if (error) throw error;
     await this.monogramService.incrementPurchaseCount(monogram.id);
+
+    return {
+      id: purchaseId,
+      orderId: orderId,
+      userId: user.id,
+      userEmail: user.email || '',
+      monogramId: monogram.id,
+      monogramName: monogram.name,
+      price: monogram.price,
+      paid: false,
+      createdAt: new Date().toISOString(),
+      paidAt: null
+    };
   }
 
   getPurchasesForUser(userId: string): Observable<Purchase[]> {
@@ -83,6 +104,7 @@ export class SupabasePurchaseService extends PurchaseBaseService {
   private mapPurchase(d: any): Purchase {
     return {
       id: d.id,
+      orderId: d.order_id,
       userId: d.user_id,
       userEmail: d.user_email,
       monogramId: d.monogram_id,

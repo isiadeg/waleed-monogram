@@ -23,8 +23,17 @@ CREATE TABLE IF NOT EXISTS public.monograms (
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS public.categories (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    image_url TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS public.purchases (
     id TEXT PRIMARY KEY, -- Format: '{user_id}_{monogram_id}'
+    order_id TEXT,
     user_id UUID REFERENCES public.users(id) ON DELETE CASCADE NOT NULL,
     user_email TEXT NOT NULL,
     monogram_id UUID REFERENCES public.monograms(id) ON DELETE CASCADE NOT NULL,
@@ -38,6 +47,7 @@ CREATE TABLE IF NOT EXISTS public.purchases (
 -- Enable RLS on Public Tables
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.monograms ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.purchases ENABLE ROW LEVEL SECURITY;
 
 -- 2. Configure Row Level Security (RLS) Policies on Database Tables
@@ -66,6 +76,16 @@ USING (true);
 
 CREATE POLICY "Allow admins full access to monograms"
 ON public.monograms FOR ALL
+TO authenticated
+USING ((SELECT role FROM public.users WHERE id = auth.uid()) = 'admin');
+
+-- Categories Policies
+CREATE POLICY "Allow public read access to categories"
+ON public.categories FOR SELECT
+USING (true);
+
+CREATE POLICY "Allow admins full access to categories"
+ON public.categories FOR ALL
 TO authenticated
 USING ((SELECT role FROM public.users WHERE id = auth.uid()) = 'admin');
 

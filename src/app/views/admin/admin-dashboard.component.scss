@@ -188,6 +188,7 @@
       word-break: break-all;
     }
 
+
     .selected-files-list {
       display: flex;
       flex-direction: column;
@@ -508,13 +509,17 @@ table.orders-table {
   }
 
   .col-email {
-    code {
-      font-family: monospace;
+    a {
       font-size: 0.85rem;
-      background: var(--border-color);
-      padding: 4px 8px;
-      border-radius: 6px;
-      color: var(--text-color);
+      color: var(--gold-metallic-primary);
+      text-decoration: none;
+      font-weight: 500;
+      transition: opacity 0.2s;
+
+      &:hover {
+        text-decoration: underline;
+        opacity: 0.8;
+      }
     }
   }
 
@@ -873,3 +878,9 @@ table.orders-table {
     }
   }
 }
+
+    br{
+      height: 0px !important;
+      display: none;
+
+    }

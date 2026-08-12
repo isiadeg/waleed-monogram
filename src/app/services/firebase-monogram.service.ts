@@ -16,7 +16,10 @@ import {
   onSnapshot,
   serverTimestamp,
   addDoc,
-  increment
+  increment,
+  where,
+  getDocs,
+  writeBatch
 } from 'firebase/firestore';
 import { 
   ref, 
@@ -577,21 +580,45 @@ export class FirebaseMonogramService extends MonogramBaseService {
 
   async incrementPurchaseCount(id: string): Promise<void> {
     if (this.isMockMode) {
-      const list = this.mockMonogramsSubject.value.map(m => {
-        if (m.id === id) {
-          return { ...m, purchaseCount: (m.purchaseCount || 0) + 1 };
+      const monos = this.mockMonogramsSubject.value;
+      const index = monos.findIndex(m => m.id === id);
+      if (index !== -1) {
+        monos[index] = { ...monos[index], purchaseCount: (monos[index].purchaseCount || 0) + 1 };
+        localStorage.setItem('monogram_mock_db', JSON.stringify(monos));
+        this.mockMonogramsSubject.next([...monos]);
+      }
+      return Promise.resolve();
+    }
+
+    if (!fbDb) throw new Error('Firebase not configured');
+
+    const docRef = doc(fbDb, 'monograms', id);
+    await updateDoc(docRef, { purchaseCount: increment(1) });
+  }
+
+  async updateMonogramsCategory(oldName: string, newName: string): Promise<void> {
+    if (this.isMockMode) {
+      const monos = this.mockMonogramsSubject.value.map(m => {
+        if (m.category === oldName) {
+          return { ...m, category: newName };
         }
         return m;
       });
-      localStorage.setItem('monogram_mock_monograms', JSON.stringify(list));
-      this.mockMonogramsSubject.next(list);
-      return;
+      localStorage.setItem('monogram_mock_db', JSON.stringify(monos));
+      this.mockMonogramsSubject.next(monos);
+      return Promise.resolve();
     }
 
-    if (!fbDb) return;
-    const docRef = doc(fbDb, 'monograms', id);
-    await updateDoc(docRef, {
-      purchaseCount: increment(1)
+    if (!fbDb) throw new Error('Firebase not configured');
+
+    const q = query(collection(fbDb, 'monograms'), where('category', '==', oldName));
+    const snapshot = await getDocs(q);
+    const batch = writeBatch(fbDb);
+    
+    snapshot.docs.forEach(docSnap => {
+      batch.update(docSnap.ref, { category: newName });
     });
+    
+    await batch.commit();
   }
 }

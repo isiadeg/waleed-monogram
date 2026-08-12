@@ -1,0 +1,104 @@
+<div class="pe-container">
+  <div class="pe-header">
+    <h1>Request Physical Embroidery</h1>
+    <p>Provide your own fabric, and let our state-of-the-art machines bring your chosen design to life.</p>
+  </div>
+
+  <div class="pe-content">
+    <mat-card class="glass-panel pe-card">
+      
+      <div *ngIf="successMessage()" class="success-card">
+        <lucide-icon name="check-circle" [size]="48" class="success-icon"></lucide-icon>
+        <h2>{{ successMessage() }}</h2>
+        <p>Please notify us on WhatsApp so we can review your request immediately.</p>
+        
+        <div class="success-actions">
+          <a [href]="whatsappLink" target="_blank" mat-flat-button class="whatsapp-btn">
+            <lucide-icon name="message-circle" [size]="18" style="margin-right: 8px;"></lucide-icon>
+            Notify Admin on WhatsApp
+          </a>
+          <a routerLink="/my-purchases" mat-stroked-button class="dashboard-btn">
+            Go to Dashboard
+          </a>
+        </div>
+      </div>
+
+      <div *ngIf="errorMessage()" class="alert alert-error">
+        <lucide-icon name="alert-triangle"></lucide-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+
+      <div *ngIf="!isLoggedIn()" class="auth-warning">
+        <p>You must be logged in to request physical embroidery services.</p>
+        <button mat-flat-button color="primary" routerLink="/login" [queryParams]="{returnUrl: '/physical-embroidery'}">Log In</button>
+      </div>
+
+      <form (ngSubmit)="submitRequest()" *ngIf="isLoggedIn() && !successMessage()">
+        
+        <div class="form-section">
+          <h3>1. Choose a Design</h3>
+          <p class="section-desc">Select an embroidery design from our catalog.</p>
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Select Design</mat-label>
+            <mat-select [ngModel]="selectedMonogramId()" (ngModelChange)="selectedMonogramId.set($event)" name="monogramId" required panelClass="design-select-panel">
+              <mat-option *ngFor="let m of monograms()" [value]="m.id" class="design-option">
+                <img [src]="m.thumbnailUrl" class="option-thumbnail" aria-hidden="true" />
+                <span>{{ m.name }} ({{ m.category }})</span>
+              </mat-option>
+            </mat-select>
+          </mat-form-field>
+          
+          <div class="preview-box" *ngIf="selectedMonogramId()">
+            <ng-container *ngFor="let m of monograms()">
+              <div class="preview-content" *ngIf="m.id === selectedMonogramId()">
+                <img [src]="m.thumbnailUrl" [alt]="m.name" />
+                <div class="preview-details">
+                  <h4>{{ m.name }}</h4>
+                  <p>Base File Price: {{ m.price | appPrice }}</p>
+                </div>
+              </div>
+            </ng-container>
+          </div>
+        </div>
+
+        <div class="form-section">
+          <h3>2. Fabric & Delivery Logistics</h3>
+          <p class="section-desc">Tell us what fabric you are providing (e.g. Senator material, Agbada, 4 yards) and how you plan to get it to our shop.</p>
+          
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Fabric Details & Logistics</mat-label>
+            <textarea 
+              matInput 
+              rows="6" 
+              placeholder="E.g., I have 4 yards of white senator material. I will drop it off at the shop tomorrow at 2 PM." 
+              [ngModel]="fabricDetails()" 
+              (ngModelChange)="fabricDetails.set($event)" 
+              name="fabricDetails" 
+              required>
+            </textarea>
+          </mat-form-field>
+        </div>
+
+        <div class="form-group">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Phone Number / WhatsApp</mat-label>
+            <input matInput [(ngModel)]="customerPhone" name="customerPhone" placeholder="e.g. +234 800 000 0000" required>
+          </mat-form-field>
+        </div>
+
+        <div class="submit-actions">
+          <button 
+            mat-flat-button 
+            color="primary" 
+            type="submit" 
+            class="submit-btn" 
+            [disabled]="isSubmitting() || !selectedMonogramId() || !fabricDetails()">
+            <lucide-icon name="send" *ngIf="!isSubmitting()"></lucide-icon>
+            <lucide-icon name="loader" *ngIf="isSubmitting()" class="spin"></lucide-icon>
+            <span>{{ isSubmitting() ? 'Submitting...' : 'Request Quote' }}</span>
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  </div>
+</div>

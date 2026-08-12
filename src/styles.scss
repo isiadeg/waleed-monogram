@@ -112,10 +112,19 @@ body {
   background-clip: text;
 }
 
+.product-title.gradient-text{
+  margin: 0px !important;
+}
+
 .text-muted {
   color: var(--text-muted);
 }
+.product-badge{
+      padding: 4px 8px;
+    border-radius: 20px;
+     border: 1px solid var(--glass-border);
 
+}
 .hover-lift {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 
@@ -156,3 +165,11 @@ lucide-icon.btn-icon {
  height: unset !important;
  margin-right: 10px;;
 } 
+
+.mdc-button.mat-mdc-button-base{
+  font-size: inherit;
+}
+a.mdc-button.mat-mdc-button-base{
+  font-family: inherit !important;
+  
+}

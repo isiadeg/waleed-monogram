@@ -12,4 +12,5 @@ export abstract class MonogramBaseService {
   abstract updateHomepageSettings(settings: HomepageSettings): Promise<void>;
   abstract incrementViews(id: string): Promise<void>;
   abstract incrementPurchaseCount(id: string): Promise<void>;
+  abstract updateMonogramsCategory(oldName: string, newName: string): Promise<void>;
 }

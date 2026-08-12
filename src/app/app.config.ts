@@ -30,6 +30,7 @@ import {
   Menu,
   // New Homepage Icons
   ChevronRight,
+  ChevronLeft,
   Check,
   Shirt,
   Gift,
@@ -48,18 +49,29 @@ import {
   Crown,
   ChevronsLeftRight,
   Mail,
-  Send
+  Send,
+  Star,
+  FileType2,
+  ShoppingCart,
+  Headphones,
+  Phone,
+  MessageCircle
 } from 'lucide-angular';
 
 // Abstract base services
 import { AuthBaseService } from './services/auth.base.service';
 import { MonogramBaseService } from './services/monogram.base.service';
 import { PurchaseBaseService } from './services/purchase.base.service';
+import { CategoryBaseService } from './services/category.base.service';
 
 // Firebase implementations
 import { FirebaseAuthService } from './services/firebase-auth.service';
 import { FirebaseMonogramService } from './services/firebase-monogram.service';
 import { FirebasePurchaseService } from './services/firebase-purchase.service';
+import { FirebaseCategoryService } from './services/firebase-category.service';
+import { SupabaseCategoryService } from './services/supabase-category.service';
+import { ServiceRequestBaseService } from './services/service-request.base.service';
+import { SupabaseServiceRequestService } from './services/supabase-service-request.service';
 
 // Supabase implementations
 import { SupabaseAuthService } from './services/supabase-auth.service';
@@ -99,6 +111,7 @@ export const appConfig: ApplicationConfig = {
       Download,
       Menu,
       ChevronRight,
+      ChevronLeft,
       Check,
       Shirt,
       Gift,
@@ -117,7 +130,13 @@ export const appConfig: ApplicationConfig = {
       Crown,
       ChevronsLeftRight,
       Mail,
-      Send
+      Send,
+      Star,
+      FileType2,
+      ShoppingCart,
+      Headphones,
+      Phone,
+      MessageCircle
     })),
     
     // Dynamic DI Providers
@@ -145,6 +164,23 @@ export const appConfig: ApplicationConfig = {
         return environment.backend === 'supabase'
           ? injector.get(SupabasePurchaseService)
           : injector.get(FirebasePurchaseService);
+      },
+      deps: [Injector]
+    },
+    {
+      provide: CategoryBaseService,
+      useFactory: (injector: Injector) => {
+        return environment.backend === 'supabase'
+          ? injector.get(SupabaseCategoryService)
+          : injector.get(FirebaseCategoryService);
+      },
+      deps: [Injector]
+    },
+    {
+      provide: ServiceRequestBaseService,
+      useFactory: (injector: Injector) => {
+        // Fallback to supabase since we didn't mock firebase service requests
+        return injector.get(SupabaseServiceRequestService);
       },
       deps: [Injector]
     }

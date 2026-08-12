@@ -69,8 +69,6 @@ import {
                 {{ tag }}
               </span>
             </div>
-
-            <p class="monogram-id">Design ID: <span class="mono-code">{{ monogram()?.id }}</span></p>
           </div>
 
           <div class="price-box">
@@ -82,7 +80,7 @@ import {
             <div class="tab-content">
               <h3 class="section-title">Description</h3>
               <p class="description-text">{{ monogram()?.description }}</p>
-
+ 
               <h3 class="section-title">Stitch Specifications</h3>
               <div class="specs-grid">
                 <div class="spec-card">
@@ -91,24 +89,32 @@ import {
                 </div>
                 <div class="spec-card">
                   <span class="spec-label">Optimal Size</span>
-                  <span class="spec-value">{{ monogram()?.dimensions || '4" x 4" (Standard)' }}</span>
+                  <span class="spec-value">{{ monogram()?.dimensions || '4.5" x 5.5"' }}</span>
                 </div>
                 <div class="spec-card">
                   <span class="spec-label">Stitch Count</span>
-                  <span class="spec-value">{{ monogram()?.stitchCount ? (monogram()?.stitchCount | number) : 'Contact Admin' }}</span>
+                  <span class="spec-value">{{ monogram()?.stitchCount ? (monogram()?.stitchCount | number) : '—' }}</span>
                 </div>
+                
+                <!-- Commented out stitch density for later handling
                 <div class="spec-card">
                   <span class="spec-label">Stitch Density</span>
                   <span class="spec-value">{{ monogram()?.stitchDensity || 'High Density Column' }}</span>
                 </div>
+                -->
+                
+                <div class="spec-card">
+                  <span class="spec-label">Color count</span>
+                  <span class="spec-value">{{ monogram()?.colorCount || '—' }}</span>
+                </div>
+                
+                <!-- Commented out optimized for
                 <div class="spec-card">
                   <span class="spec-label">Optimized For</span>
                   <span class="spec-value">{{ formatFabrics(monogram()?.optimalFabric) }}</span>
                 </div>
-                <div class="spec-card" *ngIf="monogram()?.colorCount">
-                  <span class="spec-label">Thread Colors</span>
-                  <span class="spec-value">{{ monogram()?.colorCount }}</span>
-                </div>
+                -->
+
                 <div class="spec-card" *ngIf="monogram()?.hoopSize">
                   <span class="spec-label">Min. Hoop Size</span>
                   <span class="spec-value">{{ monogram()?.hoopSize }}</span>
@@ -191,6 +197,22 @@ import {
               </div>
             </ng-template>
           </div>
+
+          <!-- Physical Service CTA -->
+          <div class="physical-service-cta" style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-color);">
+            <h4 style="margin-bottom: 8px;">Want us to embroider this for you?</h4>
+            <p class="text-muted" style="margin-bottom: 16px; font-size: 0.95rem;">You can provide your own fabric and we'll stitch this exact design for you at our shop.</p>
+            <a 
+              mat-stroked-button 
+              [routerLink]="['/physical-embroidery']" 
+              [queryParams]="{monogramId: monogram()?.id}"
+              class="physical-btn full-width"
+              style="height: 48px; border-radius: 8px;">
+              <lucide-icon name="scissors" class="btn-icon" style="margin-right: 8px;"></lucide-icon>
+              <span>Request Physical Embroidery</span>
+            </a>
+          </div>
+
         </div>
       </div>
     </div>
@@ -206,11 +228,19 @@ import {
         <lucide-icon name="alert-triangle" class="error-icon"></lucide-icon>
         <h3>Monogram Not Found</h3>
         <p class="text-muted">The requested monogram could not be retrieved from the catalog.</p>
-        <button mat-flat-button color="primary" routerLink="/" class="back-home-btn">
-          Back to Home
-        </button>
+        <button mat-flat-button color="primary" routerLink="/shop" class="back-btn">Back to Catalog</button>
       </div>
     </ng-template>
+
+    <!-- Sticky Upsell Banner for Physical Embroidery -->
+    <div class="sticky-upsell-banner glass-panel" *ngIf="monogram()">
+      <div class="banner-content">
+        <span class="banner-text">No machine? Let us embroider it for you!</span>
+        <a mat-flat-button color="accent" [routerLink]="['/physical-embroidery']" [queryParams]="{monogramId: monogram()?.id}" class="banner-btn">
+          Request Embroidery
+        </a>
+      </div>
+    </div>
   `,
   styleUrl: './monogram-detail.component.scss'
 })
@@ -230,13 +260,14 @@ export class MonogramDetailComponent implements OnInit, OnDestroy {
   }
 
   formatFormats(mono: Monogram | null | undefined): string {
-    if (!mono) return 'DST, PES, EXP';
+    if (!mono) return 'DST';
     if (mono.availableFormats && mono.availableFormats.length > 0) {
-      return mono.availableFormats.join(', ');
+      const joined = mono.availableFormats.join(', ');
+      return joined.toLowerCase().includes('multiple') ? 'DST' : joined;
     }
     // Fallback to the extension of the original file if no explicit list
     const ext = mono.originalFileName?.split('.')?.pop()?.toUpperCase();
-    return ext === 'ZIP' ? 'Multiple Formats' : (ext || 'DST, PES, EXP');
+    return ext === 'ZIP' ? 'DST' : (ext || 'DST');
   }
 
   readonly monogram = signal<Monogram | null>(null);
@@ -304,15 +335,18 @@ export class MonogramDetailComponent implements OnInit, OnDestroy {
     if (this.purchaseSub) this.purchaseSub.unsubscribe();
   }
 
-  getWhatsAppLink(): string {
+  getWhatsAppLink(customPurchase?: Purchase): string {
     const mono = this.monogram();
     const user = this.currentUser();
     if (!mono || !user) return '#';
 
+    const p = customPurchase || this.purchase();
+    const orderRef = p?.orderId ? `Order ID: *${p.orderId}*` : `Design ID: *${mono.id}*`;
+
     const phone = (environment.whatsappPhone || '2348000000000').replace(/\D/g, ''); 
     const symbol = environment.currencySymbol || '$';
     const text = encodeURIComponent(
-      `Hi! I am interested in purchasing the monogram *${mono.name}* (ID: *${mono.id}*) for *${symbol}${mono.price.toFixed(2)}*.\n` +
+      `Hi! I am interested in purchasing the monogram *${mono.name}* (${orderRef}) for *${symbol}${mono.price.toFixed(2)}*.\n` +
       `My registered email is: *${user.email}*.\n` +
       `Please send payment instructions and details to approve my download.`
     );
@@ -327,10 +361,10 @@ export class MonogramDetailComponent implements OnInit, OnDestroy {
     this.isActionLoading.set(true);
     try {
       // 1. Instantly register the purchase in database (pending state)
-      await this.purchaseService.requestPurchase(mono);
+      const newPurchase = await this.purchaseService.requestPurchase(mono);
       
       // 2. Direct browser to WhatsApp text thread
-      const url = this.getWhatsAppLink();
+      const url = this.getWhatsAppLink(newPurchase);
       window.open(url, '_blank');
     } catch (err: any) {
       console.error(err);

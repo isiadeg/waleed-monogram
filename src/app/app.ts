@@ -3,6 +3,7 @@ import { isPlatformBrowser, CommonModule } from '@angular/common';
 import { RouterOutlet, RouterLink, RouterLinkActive } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatToolbarModule } from '@angular/material/toolbar';
+import { MatMenuModule } from '@angular/material/menu';
 import { ThemeService } from './services/theme.service';
 import { AuthBaseService } from './services/auth.base.service';
 import { 
@@ -14,6 +15,7 @@ import {
   LogOut, 
   Sparkles 
 } from 'lucide-angular';
+import { FooterComponent } from './components/footer/footer.component';
 
 @Component({
   selector: 'app-root',
@@ -24,7 +26,9 @@ import {
     RouterLinkActive,
     MatButtonModule,
     MatToolbarModule,
-    LucideAngularModule
+    MatMenuModule,
+    LucideAngularModule,
+    FooterComponent
   ],
   templateUrl: './app.html',
   styleUrl: './app.scss',

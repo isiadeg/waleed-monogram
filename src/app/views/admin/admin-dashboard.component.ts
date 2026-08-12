@@ -1,5 +1,7 @@
-import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, Inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
+import { MatDialogModule, MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
 import { MatTabsModule } from '@angular/material/tabs';
 import { MatCardModule } from '@angular/material/card';
@@ -13,8 +15,38 @@ import { MatIconModule } from '@angular/material/icon';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { MonogramBaseService } from '../../services/monogram.base.service';
 import { PurchaseBaseService } from '../../services/purchase.base.service';
+import { CategoryBaseService } from '../../services/category.base.service';
 import { WatermarkService } from '../../services/watermark.service';
-import { Monogram, Purchase, HomepageSettings } from '../../models/types';
+
+@Component({
+  selector: 'app-quote-dialog',
+  standalone: true,
+  imports: [CommonModule, MatFormFieldModule, MatInputModule, MatButtonModule, FormsModule, MatDialogModule],
+  template: `
+    <h2 mat-dialog-title>Quote Price</h2>
+    <mat-dialog-content>
+      <p>Enter price quote (₦) for Request {{ data.reqId }}:</p>
+      <mat-form-field appearance="outline" style="width: 100%; margin-top: 8px;">
+        <mat-label>Price (₦)</mat-label>
+        <input matInput type="number" [(ngModel)]="price" autofocus>
+      </mat-form-field>
+    </mat-dialog-content>
+    <mat-dialog-actions align="end">
+      <button mat-button (click)="dialogRef.close()">Cancel</button>
+      <button mat-flat-button color="primary" [disabled]="!price" (click)="dialogRef.close(price)">Submit Quote</button>
+    </mat-dialog-actions>
+  `
+})
+export class QuoteDialogComponent {
+  price: number | null = null;
+  constructor(
+    public dialogRef: MatDialogRef<QuoteDialogComponent>,
+    @Inject(MAT_DIALOG_DATA) public data: { reqId: string }
+  ) {}
+}
+
+import { ServiceRequestBaseService } from '../../services/service-request.base.service';
+import { Monogram, Purchase, HomepageSettings, AppCategory, ServiceRequest } from '../../models/types';
 import { PricePipe } from '../../pipes/price.pipe';
 import { environment } from '../../../environments/environment';
 import { Subscription } from 'rxjs';
@@ -64,6 +96,8 @@ interface BulkImportRow {
     FormsModule,
     MatTabsModule,
     MatCardModule,
+    MatSnackBarModule,
+    MatDialogModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -119,8 +153,8 @@ interface BulkImportRow {
                   <div class="row-fields">
                     <mat-form-field appearance="outline" class="half-width">
                       <mat-label>Category</mat-label>
-                      <mat-select name="category" ngModel="Alphabets" required>
-                        <mat-option *ngFor="let cat of categories" [value]="cat">{{ cat }}</mat-option>
+                      <mat-select name="category" ngModel required>
+                        <mat-option *ngFor="let cat of dbCategories()" [value]="cat.name">{{ cat.name }}</mat-option>
                       </mat-select>
                     </mat-form-field>
 
@@ -303,10 +337,10 @@ interface BulkImportRow {
                   <!-- Watermark settings -->
                   <div class="watermark-stamp-card glass-panel">
                     <mat-checkbox [(ngModel)]="autoWatermark" name="autoWatermark" [disabled]="true">
-                      <strong>Auto-Stamp Diagonal Watermark</strong>
+                      <strong>Auto-Stamp Diagonal Watermark (Disabled)</strong>
                     </mat-checkbox>
                     <p class="checkbox-hint text-muted">
-                      Uses browser canvas processing to overlay diagonal translucent "MONOGRAM SHOP" stamps with soft shadows, preventing image scraping.
+                      Watermarking is currently disabled for preview files.
                     </p>
                   </div>
                 </div>
@@ -456,8 +490,24 @@ interface BulkImportRow {
         <!-- TAB 3: MANAGE INVENTORY -->
         <mat-tab label="Manage Inventory">
           <div class="tab-content inventory-tab">
-            <h2 class="section-title">Product Catalog Inventory ({{ monograms().length }} items)</h2>
+            <h2 class="section-title">Product Catalog Inventory ({{ filteredInventory().length }} items)</h2>
             
+            <div class="inventory-filters" style="display: flex; gap: 16px; margin-bottom: 20px; align-items: baseline;">
+              <mat-form-field appearance="outline" style="flex: 1;">
+                <mat-label>Search Inventory</mat-label>
+                <input matInput [ngModel]="inventorySearchQuery()" (ngModelChange)="inventorySearchQuery.set($event)" placeholder="Search by name or tags">
+                <mat-icon matSuffix>search</mat-icon>
+              </mat-form-field>
+
+              <mat-form-field appearance="outline" style="min-width: 200px;">
+                <mat-label>Category</mat-label>
+                <mat-select [ngModel]="inventorySelectedCategory()" (ngModelChange)="inventorySelectedCategory.set($event)">
+                  <mat-option value="All">All Categories</mat-option>
+                  <mat-option *ngFor="let cat of dbCategories()" [value]="cat.name">{{ cat.name }}</mat-option>
+                </mat-select>
+              </mat-form-field>
+            </div>
+
             <div class="inventory-table-container glass-panel">
               <table class="inventory-table">
                 <thead>
@@ -470,7 +520,7 @@ interface BulkImportRow {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr *ngFor="let mono of monograms()">
+                  <tr *ngFor="let mono of filteredInventory()">
                     <td class="col-preview">
                       <div class="inventory-img-box">
                         <img [src]="mono.thumbnailUrl" [alt]="mono.name">
@@ -535,7 +585,7 @@ interface BulkImportRow {
                   <tr *ngFor="let purchase of purchases()">
                     <td class="col-item">
                       <strong>{{ purchase.monogramName }}</strong>
-                      <span class="mono-id-text">ID: {{ purchase.monogramId }}</span>
+                      <span class="mono-id-text">Order: {{ purchase.orderId || ('ORD-LEGACY-' + purchase.id.substring(0, 5).toUpperCase()) }}</span>
                     </td>
                     <td class="col-email">
                       <code>{{ purchase.userEmail }}</code>
@@ -687,6 +737,214 @@ interface BulkImportRow {
             </div>
           </div>
         </mat-tab>
+
+        <!-- TAB 6: MANAGE CATEGORIES -->
+        <mat-tab label="Manage Categories">
+          <div class="tab-content categories-tab">
+            <h2 class="section-title">Manage Categories</h2>
+            
+            <div class="admin-panels">
+              <!-- Add New Category -->
+              <div class="admin-panel glass-panel">
+                <h3 class="panel-subtitle">{{ editingCategoryId() ? 'Edit Category' : 'Add New Category' }}</h3>
+                <form #catForm="ngForm" (ngSubmit)="onAddCategory(catForm)" class="category-form">
+                  <div *ngIf="catError()" class="error-banner">{{ catError() }}</div>
+                  <div *ngIf="catSuccess()" class="success-banner">{{ catSuccess() }}</div>
+
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Category Name</mat-label>
+                    <input matInput name="name" ngModel required>
+                  </mat-form-field>
+                  
+                  <mat-form-field appearance="outline" class="full-width">
+                    <mat-label>Description</mat-label>
+                    <input matInput name="description" ngModel required>
+                  </mat-form-field>
+
+                  <!-- Hybrid Image Input -->
+                  <div class="hybrid-image-input glass-panel" style="margin-bottom: 24px; padding: 16px; border-radius: 8px;">
+                    <label class="field-label" style="display: block; margin-bottom: 12px;">Category Image</label>
+                    
+                    <div class="file-dropzone glass-panel" [class.selected]="categoryImageFile() || categoryImagePreviewUrl()" style="margin-bottom: 16px;">
+                      <img *ngIf="categoryImagePreviewUrl()" [src]="categoryImagePreviewUrl()" class="preview-thumbnail-img" style="max-height: 120px;">
+                      <lucide-icon *ngIf="!categoryImagePreviewUrl()" name="image" class="dropzone-icon"></lucide-icon>
+                      
+                      <div class="dropzone-text">
+                        <p class="text-muted" *ngIf="!categoryImageFile() && !categoryImagePreviewUrl()">Click to upload image (Max 5MB)</p>
+                        <p class="filename" *ngIf="categoryImageFile()">{{ categoryImageFile()?.name }}</p>
+                      </div>
+                      <button mat-stroked-button type="button" (click)="catImageInput.click()" class="file-select-btn">
+                        {{ categoryImageFile() || categoryImagePreviewUrl() ? 'Change File' : 'Select File' }}
+                      </button>
+                      <input 
+                        #catImageInput 
+                        type="file" 
+                        (change)="onCategoryFileSelected($event)" 
+                        style="display: none;" 
+                        accept="image/png, image/jpeg, image/webp">
+                    </div>
+
+                    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 8px;">
+                      <hr style="flex: 1; border-color: rgba(255,255,255,0.1);">
+                      <span class="text-muted" style="font-size: 0.8rem;">OR PROVIDE DIRECT URL</span>
+                      <hr style="flex: 1; border-color: rgba(255,255,255,0.1);">
+                    </div>
+
+                    <mat-form-field appearance="outline" class="full-width" style="margin-bottom: 0;">
+                      <mat-label>Image URL (Fallback)</mat-label>
+                      <input matInput name="imageUrl" ngModel placeholder="/assets/images/... or https://..." [required]="!categoryImageFile() && !categoryImagePreviewUrl()">
+                    </mat-form-field>
+                  </div>
+
+                  <div style="display: flex; gap: 12px;">
+                    <button 
+                      *ngIf="editingCategoryId()"
+                      mat-stroked-button 
+                      type="button" 
+                      (click)="cancelEditCategory(catForm)"
+                      class="submit-btn" style="flex: 1;">
+                      Cancel
+                    </button>
+                    <button 
+                      mat-flat-button 
+                      type="submit" 
+                      [disabled]="catForm.invalid || isAddingCategory()" 
+                      class="submit-btn" style="flex: 2;">
+                      <lucide-icon [name]="editingCategoryId() ? 'save' : 'plus'" class="btn-icon"></lucide-icon>
+                      <span>{{ isAddingCategory() ? 'Saving...' : (editingCategoryId() ? 'Save Changes' : 'Add Category') }}</span>
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Existing Categories List -->
+              <div class="admin-panel glass-panel">
+                <h3 class="panel-subtitle">Existing Categories</h3>
+                <div class="categories-list">
+                  <div *ngFor="let cat of dbCategories()" class="category-list-item">
+                    <div class="cat-info">
+                      <strong>{{ cat.name }}</strong>
+                      <span class="text-muted">{{ cat.description }}</span>
+                    </div>
+                    <div class="actions">
+                      <button 
+                        mat-icon-button 
+                        color="primary" 
+                        (click)="editCategory(cat, catForm)"
+                        class="edit-btn">
+                        <lucide-icon name="edit-2" class="btn-icon"></lucide-icon>
+                      </button>
+                      <button 
+                        mat-icon-button 
+                        color="warn" 
+                        (click)="onDeleteCategory(cat.id)" 
+                        [disabled]="isDeletingCategory() === cat.id"
+                        class="delete-btn">
+                        <lucide-icon name="trash-2" class="btn-icon"></lucide-icon>
+                      </button>
+                    </div>
+                  </div>
+                  <div *ngIf="dbCategories().length === 0" class="text-muted">No categories found.</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </mat-tab>
+
+        <!-- TAB 5: SERVICE REQUESTS -->
+        <mat-tab label="Service Requests">
+          <div class="tab-content orders-tab">
+            <h2 class="section-title">Manage Custom Design & Embroidery Requests</h2>
+            
+            <div class="orders-table-container glass-panel">
+              <table class="orders-table">
+                <thead>
+                  <tr>
+                    <th>Request ID / Type</th>
+                    <th>Customer Email</th>
+                    <th>Details</th>
+                    <th>Status / Price</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngFor="let req of serviceRequests()">
+                    <td class="col-item">
+                      <strong>{{ req.type === 'custom_design' ? 'Custom Design' : 'Physical Embroidery' }}</strong><br>
+                      <span class="mono-id-text">ID: {{ req.id }}</span>
+                    </td>
+                    <td class="col-email">
+                      <a [href]="'mailto:' + req.userEmail">{{ req.userEmail }}</a>
+                      <div *ngIf="req.customerPhone" style="margin-top: 4px; font-size: 0.85rem; display: flex; align-items: center; gap: 4px;">
+                        <lucide-icon name="phone" [size]="14"></lucide-icon>
+                        <a [href]="'tel:' + req.customerPhone" style="color: inherit; text-decoration: none;">{{ req.customerPhone }}</a>
+                      </div>
+      <div class="gap"></div>
+                      <span style="font-size: 0.8rem; color: #888">{{ formatDate(req.createdAt) | date:'mediumDate' }}</span>
+                    </td>
+                    <td class="col-date" style="max-width: 300px; white-space: normal;">
+                      <div *ngIf="req.type === 'custom_design'">
+                        {{ req.designDescription }}
+                        <div *ngIf="req.referenceImages && req.referenceImages.length > 0" style="margin-top: 8px;">
+                          <strong>Reference Files:</strong>
+                          <div style="display: flex; flex-direction: column; gap: 6px; margin-top: 4px;">
+                            <a *ngFor="let file of req.referenceImages; let i = index" [href]="file" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; color: var(--gold-metallic-primary); text-decoration: none; font-weight: 500;">
+                              <lucide-icon name="download" [size]="14"></lucide-icon>
+                              <span>Download File {{ i + 1 }}</span>
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                      <div *ngIf="req.type === 'physical_embroidery'">
+                        <strong>{{ req.monogramName }}</strong>
+                        <div class="gap"></div>
+                        <span>
+                        {{ req.fabricDetails }}
+                        </span>
+                      </div>
+                    </td>
+                    <td class="col-status">
+                      <span class="status-badge" [class.paid]="req.status === 'completed' || req.status === 'paid'">
+                        <span>{{ req.status | uppercase }}</span>
+                      </span>
+                      <div *ngIf="req.adminQuotedPrice" style="margin-top: 4px; font-weight: bold; font-size: 0.95rem;">
+                        {{ req.adminQuotedPrice | appPrice }}
+                      </div>
+                    </td>
+                    <td class="col-actions">
+                      <div class="actions-row" style="flex-wrap: wrap; gap: 8px;">
+                        
+                        <!-- Actions based on status -->
+                        <button *ngIf="req.status === 'pending_review'" mat-flat-button (click)="quotePrice(req)" class="approve-btn small-btn">
+                          <span>Quote Price</span>
+                        </button>
+
+                        <button *ngIf="req.status === 'priced'" mat-flat-button color="accent" (click)="markServicePaid(req)" class="small-btn">
+                          <span>Mark Paid</span>
+                        </button>
+                        
+                        <div *ngIf="req.status === 'paid' && req.type === 'custom_design'" style="display: flex; flex-direction: column; gap: 8px;">
+                           <input type="file" #finalFileInput style="display: none" (change)="uploadFinalDesign($event, req)">
+                           <button mat-flat-button color="primary" class="small-btn" (click)="finalFileInput.click()">
+                             <span>Upload Final Design</span>
+                           </button>
+                        </div>
+
+                        <button *ngIf="req.status === 'paid' && req.type === 'physical_embroidery'" mat-flat-button color="primary" class="small-btn" (click)="markServiceCompleted(req)">
+                          <span>Mark Completed</span>
+                        </button>
+                        
+                      </div>
+                    </td>
+                  </tr>
+                  <tr *ngIf="serviceRequests().length === 0">
+                    <td colspan="5" class="empty-table-row">No service requests found.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </mat-tab>
       </mat-tab-group>
     </div>
   `,
@@ -694,14 +952,20 @@ interface BulkImportRow {
 })
 export class AdminDashboardComponent implements OnInit, OnDestroy {
   private readonly monogramService = inject(MonogramBaseService);
+  private readonly snackBar = inject(MatSnackBar);
+  private readonly dialog = inject(MatDialog);
   private readonly purchaseService = inject(PurchaseBaseService);
+  private readonly categoryService = inject(CategoryBaseService);
+  private readonly requestService = inject(ServiceRequestBaseService);
   private readonly watermarkService = inject(WatermarkService);
 
-  readonly categories = ['Floral', 'Geometric', 'Borders', 'Alphabets'];
-  readonly autoWatermark = true;
+  currentUser: any = null;
+  readonly activeTabIndex = signal<number>(0);
+  readonly autoWatermark = false;
 
   readonly monograms = signal<Monogram[]>([]);
   readonly purchases = signal<Purchase[]>([]);
+  readonly serviceRequests = signal<ServiceRequest[]>([]);
   readonly homepageSettings = signal<HomepageSettings>({
     useLiveHomeDesigns: false,
     featuredDesignIds: [],
@@ -721,9 +985,39 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   readonly isUploading = signal<boolean>(false);
   readonly uploadError = signal<string | null>(null);
   readonly uploadSuccess = signal<string | null>(null);
+  readonly settingsError = signal<string>('');
+
+  // Inventory Filters
+  readonly inventorySearchQuery = signal<string>('');
+  readonly inventorySelectedCategory = signal<string>('All');
+  readonly filteredInventory = computed(() => {
+    let filtered = this.monograms();
+    const query = this.inventorySearchQuery().toLowerCase().trim();
+    if (query) {
+      filtered = filtered.filter(m => 
+        m.name.toLowerCase().includes(query) || 
+        (m.tags && m.tags.some(t => t.toLowerCase().includes(query)))
+      );
+    }
+    const cat = this.inventorySelectedCategory();
+    if (cat && cat !== 'All') {
+      const lowerCat = cat.toLowerCase();
+      filtered = filtered.filter(m => m.category?.toLowerCase() === lowerCat);
+    }
+    return filtered;
+  });
+
+  // Categories Tab
+  readonly dbCategories = signal<AppCategory[]>([]);
+  readonly isAddingCategory = signal<boolean>(false);
+  readonly isDeletingCategory = signal<string | null>(null);
+  readonly catSuccess = signal<string>('');
+  readonly catError = signal<string>('');
+  readonly editingCategoryId = signal<string | null>(null);
+  readonly categoryImageFile = signal<File | null>(null);
+  readonly categoryImagePreviewUrl = signal<string | null>(null);
 
   // Edit Mode & Chip state
-  readonly activeTabIndex = signal<number>(0);
   readonly editingMonogramId = signal<string | null>(null);
   readonly selectedTags = signal<string[]>([]);
   readonly selectedFabrics = signal<string[]>([]);
@@ -776,11 +1070,20 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
           });
           this.purchases.set(sorted);
         },
-        error: (err) => console.error('Failed to load orders in admin:', err)
+        error: (err) => {
+        console.error('Failed to load purchases:', err);
+      }
+    }));
+
+    // 3. Subscribe to service requests
+    this.subs.push(
+      this.requestService.getAllRequests().subscribe({
+        next: (requests) => this.serviceRequests.set(requests || []),
+        error: (err) => console.error('Failed to load service requests:', err)
       })
     );
 
-    // 3. Subscribe to homepage settings
+    // 4. Subscribe to homepage settings
     this.subs.push(
       this.monogramService.getHomepageSettings().subscribe({
         next: (settings) => {
@@ -791,6 +1094,15 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         error: (err) => console.error('Failed to load homepage settings:', err)
       })
     );
+
+    this.subs.push(this.categoryService.getCategories().subscribe({
+      next: (list) => {
+        this.dbCategories.set(list);
+      },
+      error: (err) => {
+        console.error('Failed to load categories:', err);
+      }
+    }));
   }
 
   ngOnDestroy(): void {
@@ -1056,7 +1368,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const cachedFile = cache.get(cacheKey);
     if (cachedFile) return cachedFile;
 
-    const watermarkedFile = await this.watermarkService.watermarkImage(row.previewImageFile!, 'MONOGRAM SHOP');
+    const watermarkedFile = row.previewImageFile!;
     cache.set(cacheKey, watermarkedFile);
     return watermarkedFile;
   }
@@ -1323,7 +1635,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       if (isEdit) {
         // Update existing
         const replacementImageFile = cleanImage
-          ? await this.watermarkService.watermarkImage(cleanImage, 'MONOGRAM SHOP')
+          ? cleanImage
           : undefined;
         const replacementOriginalFile = cleanFiles.length
           ? await this.createOriginalUploadFile(cleanFiles, formValue.name)
@@ -1338,7 +1650,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         this.uploadSuccess.set(`Successfully updated "${formValue.name}"!`);
       } else {
         // Create new
-        const watermarkedImageFile = await this.watermarkService.watermarkImage(cleanImage!, 'MONOGRAM SHOP');
+        const watermarkedImageFile = cleanImage!;
         const originalUploadFile = await this.createOriginalUploadFile(cleanFiles, formValue.name);
         await this.monogramService.uploadMonogram(metadata, originalUploadFile, watermarkedImageFile);
         this.uploadSuccess.set(`Successfully published "${formValue.name}" to the monogram store!`);
@@ -1394,22 +1706,117 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  async deleteOrder(purchaseId: string): Promise<void> {
-    if (!confirm('Are you sure you want to delete/cancel this customer order receipt?')) {
-      return;
-    }
-
-    try {
-      await this.purchaseService.deletePurchase(purchaseId);
-    } catch (err: any) {
-      console.error(err);
-      alert('Failed to delete order receipt: ' + err.message);
+  async deleteOrder(id: string) {
+    if (confirm('Are you sure you want to delete this order record? This cannot be undone.')) {
+      this.purchaseService.deletePurchase(id).then(() => {
+        alert('Order deleted successfully.');
+        this.purchases.update(orders => orders.filter(o => o.id !== id));
+      }).catch(err => {
+        console.error(err);
+        alert('Failed to delete order.');
+      });
     }
   }
 
+  // --- SERVICE REQUEST ACTIONS ---
+
+  async quotePrice(req: ServiceRequest) {
+    const dialogRef = this.dialog.open(QuoteDialogComponent, {
+      width: '400px',
+      data: { reqId: req.id }
+    });
+
+    dialogRef.afterClosed().subscribe(async (price) => {
+      if (!price) return;
+      try {
+        await this.requestService.updateRequest(req.id, { 
+          status: 'priced', 
+          adminQuotedPrice: Number(price) 
+        });
+        // Update local state
+        this.serviceRequests.update(list => list.map(r => r.id === req.id ? { ...r, status: 'priced', adminQuotedPrice: Number(price) } : r));
+        
+        // Redirect to WhatsApp
+        if (req.customerPhone) {
+          const cleanPhone = req.customerPhone.replace(/[^0-9]/g, '');
+          const message = encodeURIComponent(`Hello! Your quote for request ${req.id} is ready. The price is ₦${price}. Please check your dashboard for more details.`);
+          window.open(`https://wa.me/${cleanPhone}?text=${message}`, '_blank');
+        } else {
+          this.snackBar.open('Quote saved successfully!', 'Close', { duration: 3000 });
+        }
+      } catch(e: any) {
+        console.error(e);
+        this.snackBar.open('Failed to quote price: ' + e.message, 'Close', { duration: 3000 });
+      }
+    });
+  }
+
+  async markServicePaid(req: ServiceRequest) {
+    if (!confirm('Mark this service request as paid?')) return;
+    try {
+      await this.requestService.updateRequest(req.id, { status: 'paid' });
+      this.serviceRequests.update(list => list.map(r => r.id === req.id ? { ...r, status: 'paid' } : r));
+      
+      if (req.customerPhone) {
+        const cleanPhone = req.customerPhone.replace(/[^0-9]/g, '');
+        const message = encodeURIComponent(`Hello! Your payment is confirmed. We are starting work on your request (ID: ${req.id}) right away!`);
+        window.open(`https://wa.me/${cleanPhone}?text=${message}`, '_blank');
+      } else {
+        this.snackBar.open('Request marked as paid.', 'Close', { duration: 3000 });
+      }
+    } catch (err) {
+      console.error(err);
+      this.snackBar.open('Failed to update status.', 'Close', { duration: 3000 });
+    }
+  }
+
+  async markServiceCompleted(req: ServiceRequest) {
+    if (!confirm('Mark this physical embroidery request as completed?')) return;
+    try {
+      await this.requestService.updateRequest(req.id, { status: 'completed' });
+      this.serviceRequests.update(list => list.map(r => r.id === req.id ? { ...r, status: 'completed' } : r));
+      
+      if (req.customerPhone) {
+        const cleanPhone = req.customerPhone.replace(/[^0-9]/g, '');
+        const message = encodeURIComponent(`Hello! Your physical embroidery (ID: ${req.id}) is fully completed and ready for pickup/shipping!`);
+        window.open(`https://wa.me/${cleanPhone}?text=${message}`, '_blank');
+      } else {
+        this.snackBar.open('Request marked as completed.', 'Close', { duration: 3000 });
+      }
+    } catch (err) {
+      console.error(err);
+      this.snackBar.open('Failed to update status.', 'Close', { duration: 3000 });
+    }
+  }
+
+  async uploadFinalDesign(event: any, req: ServiceRequest) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    try {
+      this.snackBar.open('Uploading final design. Please wait...', '', { duration: 2000 });
+      const url = await this.requestService.uploadFinalFile(file, req.id);
+      await this.requestService.updateRequest(req.id, { status: 'completed', finalDesignFileUrl: url });
+      this.serviceRequests.update(list => list.map(r => r.id === req.id ? { ...r, status: 'completed', finalDesignFileUrl: url } : r));
+      
+      if (req.customerPhone) {
+        const cleanPhone = req.customerPhone.replace(/[^0-9]/g, '');
+        const message = encodeURIComponent(`Hello! Your custom design for request (ID: ${req.id}) is completely finished! You can now log into your dashboard and download the files.`);
+        window.open(`https://wa.me/${cleanPhone}?text=${message}`, '_blank');
+      } else {
+        this.snackBar.open('Final design uploaded and request marked as completed!', 'Close', { duration: 3000 });
+      }
+    } catch (err) {
+      console.error(err);
+      this.snackBar.open('Failed to upload final design.', 'Close', { duration: 3000 });
+    }
+  }
+
+  downloadServiceFile(url: string) {
+    window.open(url, '_blank');
+  }
+
   formatDate(date: any): any {
-    console.log(date);
-    // debugger;
     if (!date) return '';
 
     // 1. If it's a Firestore Timestamp with toDate() function
@@ -1595,5 +2002,121 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-+|-+$/g, '') || 'monogram-design';
+  }
+
+  // --- Category Management ---
+  onCategoryFileSelected(event: any): void {
+    const files = event.target.files;
+    if (files && files.length > 0) {
+      const file = files[0];
+      if (file.size > 5 * 1024 * 1024) {
+        this.catError.set('Image must be less than 5MB');
+        return;
+      }
+      this.categoryImageFile.set(file);
+      this.categoryImagePreviewUrl.set(URL.createObjectURL(file));
+      this.catError.set('');
+    }
+  }
+
+  editCategory(cat: AppCategory, form: any): void {
+    this.editingCategoryId.set(cat.id);
+    this.categoryImageFile.set(null);
+    this.categoryImagePreviewUrl.set(cat.imageUrl);
+    form.resetForm({
+      name: cat.name,
+      description: cat.description,
+      imageUrl: cat.imageUrl
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  cancelEditCategory(form: any): void {
+    this.editingCategoryId.set(null);
+    this.categoryImageFile.set(null);
+    this.categoryImagePreviewUrl.set(null);
+    form.resetForm();
+  }
+
+  async onAddCategory(form: any) {
+    // Determine if form is invalid
+    if (!form.value.name || !form.value.description) return;
+    if (!this.categoryImageFile() && !this.categoryImagePreviewUrl() && !form.value.imageUrl) return;
+
+    this.isAddingCategory.set(true);
+    this.catError.set('');
+    this.catSuccess.set('');
+
+    const lowerName = form.value.name.toLowerCase().trim();
+    
+    // Check for duplicate names (ignoring case)
+    const isDuplicate = this.dbCategories().some(c => 
+      c.name.toLowerCase().trim() === lowerName && c.id !== this.editingCategoryId()
+    );
+
+    if (isDuplicate) {
+      this.catError.set('A category with this name already exists!');
+      this.isAddingCategory.set(false);
+      return;
+    }
+
+    try {
+      let finalImageUrl = form.value.imageUrl;
+      
+      // If there's a new file, we must upload it first using categoryService (it uploads to Supabase Storage)
+      if (this.categoryImageFile()) {
+        const file = this.categoryImageFile()!;
+        const uploadedUrl = await this.categoryService.uploadCategoryImage(file);
+        finalImageUrl = uploadedUrl;
+      } else if (this.categoryImagePreviewUrl() && !finalImageUrl) {
+        finalImageUrl = this.categoryImagePreviewUrl();
+      }
+
+      if (this.editingCategoryId()) {
+        const catId = this.editingCategoryId()!;
+        const existingCat = this.dbCategories().find(c => c.id === catId);
+        
+        await this.categoryService.updateCategory(catId, {
+          name: form.value.name,
+          description: form.value.description,
+          imageUrl: finalImageUrl
+        });
+
+        // If the name changed, we need to bulk update monograms!
+        if (existingCat && existingCat.name !== form.value.name) {
+          await this.monogramService.updateMonogramsCategory(existingCat.name, form.value.name);
+          this.catSuccess.set('Category updated & all products migrated!');
+        } else {
+          this.catSuccess.set('Category updated successfully!');
+        }
+      } else {
+        await this.categoryService.addCategory({
+          name: form.value.name,
+          description: form.value.description,
+          imageUrl: finalImageUrl
+        });
+        this.catSuccess.set('Category added successfully!');
+      }
+
+      this.cancelEditCategory(form);
+    } catch (e: any) {
+      this.catError.set('Failed to save category: ' + e.message);
+    } finally {
+      this.isAddingCategory.set(false);
+      setTimeout(() => this.catSuccess.set(''), 3000);
+    }
+  }
+
+  async onDeleteCategory(id: string) {
+    if (!confirm('Are you sure you want to delete this category? (Products under this category will NOT be deleted, but they may be orphaned)')) return;
+    this.isDeletingCategory.set(id);
+    this.catError.set('');
+    try {
+      await this.categoryService.deleteCategory(id);
+    } catch (e: any) {
+      this.catError.set('Failed to delete category: ' + e.message);
+    } finally {
+      this.isDeletingCategory.set(null);
+    }
   }
 }

@@ -11,7 +11,8 @@ import { MatCardModule } from '@angular/material/card';
 import { Subscription } from 'rxjs';
 import { AuthBaseService } from '../../services/auth.base.service';
 import { MonogramBaseService } from '../../services/monogram.base.service';
-import { Monogram, HomepageSettings } from '../../models/types';
+import { CategoryBaseService } from '../../services/category.base.service';
+import { Monogram, HomepageSettings, AppCategory } from '../../models/types';
 
 interface Slide {
   id: number;
@@ -94,6 +95,10 @@ interface FAQItem {
 export class HomeComponent implements OnInit, OnDestroy {
   private readonly authService = inject(AuthBaseService);
   private readonly monogramService = inject(MonogramBaseService);
+  private readonly categoryService = inject(CategoryBaseService);
+  readonly dbCategories = signal<AppCategory[]>([]);
+  
+  readonly currencyCode = environment.currency;
   private slideInterval: any;
   private subs: Subscription[] = [];
   currentSlideIndex = signal<number>(0);
@@ -147,6 +152,27 @@ export class HomeComponent implements OnInit, OnDestroy {
       category: 'Luxury Crests',
       description: 'Regal interlocking leafy wreaths in high-density gold satin stitching. Designed for towel borders and linens.',
       image: '/assets/images/heritage/imperial_wreath_monogram_1780993449775.png'
+    },
+    {
+      id: 6,
+      name: 'Classic Initials Monogram',
+      category: 'Personalized Elegance',
+      description: 'Timeless monogram initials with intricate scrollwork, perfect for bespoke fashion statements.',
+      image: '/assets/images/heritage/borders_monogram_category.png'
+    },
+    {
+      id: 7,
+      name: 'Floral Edge Embroidery',
+      category: 'Delicate Details',
+      description: 'Soft floral edge details designed for premium cuffs, pocket accents, and feminine garments.',
+      image: '/assets/images/heritage/floral_monogram_category.png'
+    },
+    {
+      id: 8,
+      name: 'Geometric Contrast Motif',
+      category: 'Modern Structured',
+      description: 'Bold geometric shapes interlaced with modern linework for contemporary tailored outfits.',
+      image: '/assets/images/heritage/aso_oke_alaari_monogram_1780995889110.png'
     }
   ];
 
@@ -197,33 +223,8 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
   ];
 
-  // Featured Categories
-  categories: CategoryCard[] = [
-    {
-      title: 'Alphabets',
-      description: 'Initials, letter marks, and monogram layouts for personal pieces, gifts, and boutique branding.',
-      image: '/assets/images/heritage/imperial_wreath_monogram_1780993449775.png',
-      queryParam: 'Alphabets'
-    },
-    {
-      title: 'Borders',
-      description: 'Decorative frames and edge details for pockets, sleeves, cuffs, towels, and garment panels.',
-      image: '/assets/images/heritage/borders_monogram_category.png',
-      queryParam: 'Borders'
-    },
-    {
-      title: 'Floral Monograms',
-      description: 'Organic scrollwork, flowering vines, and delicate leaf crests framing single initials.',
-      image: '/assets/images/heritage/floral_monogram_category.png',
-      queryParam: 'Floral'
-    },
-    {
-      title: 'Geometric',
-      description: 'Clean angles, repeat patterns, and modern linework for structured fashion pieces and linens.',
-      image: '/assets/images/heritage/senator_tonal_monogram_green_1780995861493.png',
-      queryParam: 'Geometric'
-    }
-  ];
+  // Dynamic Categories will replace this
+  categories: CategoryCard[] = [];
 
   readonly displaySlides = computed<Slide[]>(() => {
     if (!this.useLiveHomeDesigns()) {
@@ -257,7 +258,12 @@ export class HomeComponent implements OnInit, OnDestroy {
   });
 
   readonly displayCategories = computed<CategoryCard[]>(() => {
-    return this.categories;
+    return this.dbCategories().map(db => ({
+      title: db.name,
+      description: db.description,
+      image: db.imageUrl,
+      queryParam: db.name
+    }));
   });
 
   // Showcase Products (Mockups for showcase tabs)
@@ -279,7 +285,7 @@ export class HomeComponent implements OnInit, OnDestroy {
     }
 
     if (selectedMonograms.length === 0) {
-      selectedMonograms = list.slice(0, 3);
+      selectedMonograms = list.slice(0, 8);
     }
 
     return this.toShowcaseProducts(selectedMonograms, 'Featured');
@@ -287,7 +293,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   readonly newArrivalProducts = computed<MockupProduct[]>(() => {
     return this.toShowcaseProducts(
-      this.sortByCreatedAt(this.liveMonograms()).slice(0, 3),
+      this.sortByCreatedAt(this.liveMonograms()).slice(0, 8),
       'New'
     );
   });
@@ -310,12 +316,33 @@ export class HomeComponent implements OnInit, OnDestroy {
     let trendingMonograms: Monogram[] = [];
     if (maxScore > 0) {
       scored.sort((a, b) => b.score - a.score);
-      trendingMonograms = scored.map(s => s.monogram).slice(0, 3);
+      trendingMonograms = scored.map(s => s.monogram).slice(0, 8);
     } else {
-      trendingMonograms = list.slice(0, 3);
+      trendingMonograms = list.slice(0, 8);
     }
 
     return this.toShowcaseProducts(trendingMonograms, 'Trending');
+  });
+
+  readonly kaftanProducts = computed<MockupProduct[]>(() => {
+    const list = this.liveMonograms().filter(m => m.category?.toLowerCase() === 'kaftan');
+    return this.toShowcaseProducts(list.slice(0, 8), 'Kaftan');
+  });
+
+  activeTab = signal<string>('featured');
+
+  setTab(tab: string) {
+    this.activeTab.set(tab);
+  }
+
+  readonly currentTabProducts = computed<MockupProduct[]>(() => {
+    switch (this.activeTab()) {
+      case 'new': return this.newArrivalProducts();
+      case 'trending': return this.popularPickProducts();
+      case 'kaftan': return this.kaftanProducts();
+      case 'featured':
+      default: return this.featuredProducts();
+    }
   });
 
   // Before / After Customer Gallery
@@ -428,6 +455,15 @@ export class HomeComponent implements OnInit, OnDestroy {
         error: err => console.error('Failed to load monograms for home imagery:', err)
       })
     );
+
+    this.subs.push(
+      this.categoryService.getCategories().subscribe({
+        next: (list) => {
+          this.dbCategories.set(list);
+        },
+        error: (err) => console.error('Failed to load categories on home:', err)
+      })
+    );
   }
 
   ngOnDestroy(): void {
@@ -504,6 +540,15 @@ export class HomeComponent implements OnInit, OnDestroy {
       // Mock API call
       this.signupSuccess.set(true);
       this.emailInput.set('');
+    }
+  }
+
+  scrollSection(element: HTMLElement, direction: 'left' | 'right') {
+    const scrollAmount = window.innerWidth * 0.85;
+    if (direction === 'left') {
+      element.scrollBy({ left: -scrollAmount, behavior: 'smooth' });
+    } else {
+      element.scrollBy({ left: scrollAmount, behavior: 'smooth' });
     }
   }
 }

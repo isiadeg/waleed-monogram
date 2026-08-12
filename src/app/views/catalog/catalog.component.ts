@@ -8,8 +8,10 @@ import { MatInputModule } from '@angular/material/input';
 import { MatButtonModule } from '@angular/material/button';
 import { MonogramBaseService } from '../../services/monogram.base.service';
 import { AuthBaseService } from '../../services/auth.base.service';
-import { Monogram } from '../../models/types';
+import { CategoryBaseService } from '../../services/category.base.service';
+import { Monogram, AppCategory } from '../../models/types';
 import { PricePipe } from '../../pipes/price.pipe';
+// import { MatIconModule } from '@angular/material/icon';
 import { 
   LucideAngularModule, 
   Search, 
@@ -17,14 +19,17 @@ import {
   Eye, 
   ShoppingBag,
   ArrowLeft,
-  ArrowRight
+  ArrowRight,
+  ChevronRight
 } from 'lucide-angular';
+import { MatIconModule } from '@angular/material/icon';
 
 @Component({
   selector: 'app-catalog',
   standalone: true,
   imports: [
     CommonModule,
+    MatIconModule,
     RouterLink,
     FormsModule,
     MatCardModule,
@@ -75,7 +80,7 @@ import {
         <div class="filters-wrapper">
           <div class="category-chips">
             <button 
-              *ngFor="let cat of categories" 
+              *ngFor="let cat of categories()" 
               type="button" 
               class="category-chip" 
               [class.active]="selectedCategory() === cat"
@@ -112,12 +117,14 @@ import {
 
           <mat-card-actions class="card-actions" (click)="$event.stopPropagation()">
             <a 
-              mat-flat-button 
+              mat-icon-button 
               color="primary" 
               [routerLink]="['/monogram', monogram.id]" 
-              class="view-btn">
-              <lucide-icon name="eye" class="btn-icon"></lucide-icon>
+              class="view-btn view-btn-space-between">
               <span>View Details</span>
+              <!-- <mat-icon>home</mat-icon> -->
+
+              <lucide-icon name="chevron-right" class="btn-icon"></lucide-icon>
             </a>
           </mat-card-actions>
         </mat-card>
@@ -179,8 +186,10 @@ export class CatalogComponent implements OnInit {
   private readonly authService = inject(AuthBaseService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
+  private readonly categoryService = inject(CategoryBaseService);
 
   readonly allMonograms = signal<Monogram[]>([]);
+  readonly dbCategories = signal<AppCategory[]>([]);
   readonly searchQuery = signal<string>('');
   readonly selectedCategory = signal<string>('All');
 
@@ -188,7 +197,7 @@ export class CatalogComponent implements OnInit {
   readonly currentPage = signal<number>(1);
   readonly pageSize = signal<number>(8);
 
-  readonly categories = ['All', 'Floral', 'Geometric', 'Borders', 'Alphabets'];
+  readonly categories = computed(() => ['All', ...this.dbCategories().map(c => c.name)]);
 
   readonly filteredMonograms = computed(() => {
     const list = this.allMonograms();
@@ -196,7 +205,8 @@ export class CatalogComponent implements OnInit {
     const category = this.selectedCategory();
 
     return list.filter(m => {
-      const matchesCategory = category === 'All' || m.category === category;
+      const lowerCat = category.toLowerCase();
+      const matchesCategory = category === 'All' || m.category?.toLowerCase() === lowerCat;
       const matchesSearch = !query || 
         m.name.toLowerCase().includes(query) || 
         m.description.toLowerCase().includes(query) ||
@@ -219,13 +229,7 @@ export class CatalogComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.route.queryParamMap.subscribe(params => {
-      const category = params.get('category');
-      if (category && this.categories.includes(category)) {
-        this.selectedCategory.set(category);
-        this.currentPage.set(1);
-      }
-    });
+
 
     this.monogramService.getMonograms().subscribe({
       next: (list) => {
@@ -234,6 +238,27 @@ export class CatalogComponent implements OnInit {
       error: (err) => {
         console.error('Failed to load monograms in catalog:', err);
       }
+    });
+
+    this.categoryService.getCategories().subscribe({
+      next: (list) => {
+        this.dbCategories.set(list);
+        
+        // Re-check category query param after load
+        this.route.queryParamMap.subscribe(params => {
+          const categoryParam = params.get('category');
+          if (categoryParam) {
+            const matchedCategory = this.categories().find(
+              c => c.toLowerCase() === categoryParam.toLowerCase()
+            );
+            if (matchedCategory) {
+              this.selectedCategory.set(matchedCategory);
+              this.currentPage.set(1);
+            }
+          }
+        });
+      },
+      error: (err) => console.error('Failed to load categories in catalog', err)
     });
   }
 

@@ -1,0 +1,96 @@
+<div class="pe-container">
+  <div class="pe-header">
+    <h1>Request a Custom Design</h1>
+    <p>Can't find what you're looking for? Let our master digitizers create a completely custom embroidery file just for you.</p>
+  </div>
+
+  <div class="pe-content">
+    <mat-card class="glass-panel pe-card">
+      
+      <div *ngIf="successMessage()" class="success-card">
+        <lucide-icon name="check-circle" [size]="48" class="success-icon"></lucide-icon>
+        <h2>{{ successMessage() }}</h2>
+        <p>Please notify us on WhatsApp so we can review your request immediately.</p>
+        
+        <div class="success-actions">
+          <a [href]="whatsappLink" target="_blank" mat-flat-button class="whatsapp-btn">
+            <lucide-icon name="message-circle" [size]="18" style="margin-right: 8px;"></lucide-icon>
+            Notify Admin on WhatsApp
+          </a>
+          <a routerLink="/my-purchases" mat-stroked-button class="dashboard-btn">
+            Go to Dashboard
+          </a>
+        </div>
+      </div>
+
+      <div *ngIf="errorMessage()" class="alert alert-error">
+        <lucide-icon name="alert-triangle"></lucide-icon>
+        <span>{{ errorMessage() }}</span>
+      </div>
+
+      <div *ngIf="!isLoggedIn()" class="auth-warning">
+        <p>You must be logged in to request a custom design.</p>
+        <button mat-flat-button color="primary" routerLink="/login" [queryParams]="{returnUrl: '/custom-design'}">Log In</button>
+      </div>
+
+      <form (ngSubmit)="submitRequest()" *ngIf="isLoggedIn() && !successMessage()">
+        
+        <div class="form-section">
+          <h3>1. Describe Your Vision</h3>
+          <p class="section-desc">Be as detailed as possible. Mention dimensions, specific colors, style (e.g. outline vs filled), and what garment it is for.</p>
+          
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Design Description</mat-label>
+            <textarea 
+              matInput 
+              rows="6" 
+              placeholder="E.g., I want a 10-inch wide majestic lion head in gold and black threads for the back of a jacket..." 
+              [ngModel]="designDescription()" 
+              (ngModelChange)="designDescription.set($event)" 
+              name="designDescription" 
+              required>
+            </textarea>
+          </mat-form-field>
+        </div>
+
+        <div class="form-group">
+          <mat-form-field appearance="outline" class="full-width">
+            <mat-label>Phone Number / WhatsApp</mat-label>
+            <input matInput [(ngModel)]="customerPhone" name="customerPhone" placeholder="e.g. +234 800 000 0000" required>
+          </mat-form-field>
+        </div>
+
+        <div class="form-section">
+          <h3>2. Inspiration & Sketches (Optional)</h3>
+          <p class="section-desc">Upload any sketches, photos, or logos to help us digitize your design perfectly.</p>
+          
+          <div class="file-upload-box" (click)="fileInput.click()">
+            <lucide-icon name="download-cloud"></lucide-icon>
+            <span>Click to upload images</span>
+            <input type="file" #fileInput (change)="onFileSelected($event)" multiple accept="image/*" style="display: none;">
+          </div>
+          
+          <div class="selected-files" *ngIf="selectedFiles().length > 0">
+            <div class="file-chip" *ngFor="let file of selectedFiles(); let i = index">
+              <span>{{ file.name }}</span>
+              <lucide-icon name="x" (click)="removeFile(i)"></lucide-icon>
+            </div>
+          </div>
+        </div>
+
+        <div class="submit-actions">
+          <button 
+            mat-flat-button 
+            color="primary" 
+            type="submit" 
+            class="submit-btn" 
+            [disabled]="isSubmitting() || !designDescription()">
+            <lucide-icon name="send" *ngIf="!isSubmitting()"></lucide-icon>
+            <lucide-icon name="loader" *ngIf="isSubmitting()" class="spin"></lucide-icon>
+            <span>{{ isSubmitting() ? 'Submitting...' : 'Request Quote' }}</span>
+          </button>
+        </div>
+      </form>
+    </mat-card>
+  </div>
+</div>
