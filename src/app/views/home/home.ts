@@ -105,9 +105,10 @@ export class HomeComponent implements OnInit, OnDestroy {
   readonly currencySymbol = environment.currencySymbol || '₦';
   readonly isAdmin$ = this.authService.isAdmin();
   readonly liveMonograms = signal<Monogram[]>([]);
-  readonly useLiveHomeDesigns = signal<boolean>(false);
+  readonly isLoading = signal<boolean>(true);
+  readonly useLiveHomeDesigns = signal<boolean>(true);
   readonly homepageSettings = signal<HomepageSettings>({
-    useLiveHomeDesigns: false,
+    useLiveHomeDesigns: true,
     featuredDesignIds: [],
     showcaseDesignIds: []
   });
@@ -227,10 +228,6 @@ export class HomeComponent implements OnInit, OnDestroy {
   categories: CategoryCard[] = [];
 
   readonly displaySlides = computed<Slide[]>(() => {
-    if (!this.useLiveHomeDesigns()) {
-      return this.slides;
-    }
-
     const settings = this.homepageSettings();
     const list = this.liveMonograms();
     
@@ -254,7 +251,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       image: item.thumbnailUrl
     }));
 
-    return liveSlides.length ? liveSlides : this.slides;
+    return liveSlides;
   });
 
   readonly displayCategories = computed<CategoryCard[]>(() => {
@@ -329,6 +326,11 @@ export class HomeComponent implements OnInit, OnDestroy {
     return this.toShowcaseProducts(list.slice(0, 8), 'Kaftan');
   });
 
+  readonly agbadaProducts = computed<MockupProduct[]>(() => {
+    const list = this.liveMonograms().filter(m => m.category?.toLowerCase() === 'agbada');
+    return this.toShowcaseProducts(list.slice(0, 8), 'Agbada');
+  });
+
   activeTab = signal<string>('featured');
 
   setTab(tab: string) {
@@ -340,6 +342,7 @@ export class HomeComponent implements OnInit, OnDestroy {
       case 'new': return this.newArrivalProducts();
       case 'trending': return this.popularPickProducts();
       case 'kaftan': return this.kaftanProducts();
+      case 'agbada': return this.agbadaProducts();
       case 'featured':
       default: return this.featuredProducts();
     }
@@ -451,8 +454,14 @@ export class HomeComponent implements OnInit, OnDestroy {
 
     this.subs.push(
       this.monogramService.getMonograms().subscribe({
-        next: list => this.liveMonograms.set(list),
-        error: err => console.error('Failed to load monograms for home imagery:', err)
+        next: list => {
+          this.liveMonograms.set(list);
+          this.isLoading.set(false);
+        },
+        error: err => {
+          console.error('Failed to load monograms for home imagery:', err);
+          this.isLoading.set(false);
+        }
       })
     );
 
@@ -508,7 +517,7 @@ export class HomeComponent implements OnInit, OnDestroy {
 
   private toShowcaseProducts(monograms: Monogram[], badge: string): MockupProduct[] {
     if (!monograms.length) {
-      return this.fallbackFeaturedProducts;
+      return [];
     }
 
     return monograms.map(item => ({

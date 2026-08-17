@@ -68,6 +68,12 @@ body {
   color: var(--text-color);
   font-family: inherit;
   overflow-x: hidden;
+  .tab-content.categories-tab{
+  @include mat.form-field-overrides((
+    container-height: 38px,
+    container-vertical-padding: 12px,
+  ));
+}
 }
 
 // Premium visual styles & global resets
@@ -173,3 +179,114 @@ a.mdc-button.mat-mdc-button-base{
   font-family: inherit !important;
   
 }
+
+
+.tab-content.categories-tab{
+  .mat-mdc-text-field-wrapper .mat-mdc-form-field-flex .mat-mdc-floating-label {
+   top: calc(var(--mat-form-field-container-height, 56px) / 2 + 3px)
+
+  }
+.mat-mdc-form-field-infix [matsuffix] {
+  position: absolute;
+  right: 10px;
+  z-index: 999999;
+
+
+  &~input {
+    padding-right: 30px;
+    width: auto;
+  }
+
+  width: 20px;
+  height: 20px;
+
+}
+
+.mat-mdc-form-field-infix [matprefix],
+.mat-mdc-form-field-infix [matprefixicon] {
+  position: absolute;
+  left: 10px;
+  z-index: 999999;
+  width: 20px;
+  height: 20px;
+
+  &~input {
+    padding-left: 30px;
+    width: auto;
+  }
+
+
+
+}
+
+.mat-mdc-text-field-wrapper .mat-mdc-form-field-flex .mat-mdc-floating-label {
+  display: block;
+  padding-right: 30px;
+}
+
+.mat-mdc-form-field-hint {
+
+  position: absolute;
+  top: 100%;
+  left: 0px;
+
+
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+
+}
+
+.mat-mdc-form-field .mdc-floating-label--float-above {
+  /* padding-right: 0px !important; */
+  width: max-content;
+}
+
+
+ .field-group-panel, .hybrid-image-input.glass-panel {
+  .mat-mdc-form-field{
+    margin-right: 20px;
+    min-width: 200px;
+        flex: 1 1 245px;
+    min-width: 222px;
+
+
+  }
+}
+  
+  .hybrid-image-input{
+    width: 100%;
+  }
+   .hybrid-image-input.glass-panel {
+  .mat-mdc-form-field{
+    
+    width: 100%;
+  }}
+ }
+ .active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-color);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-color);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-sm);
+
+    .chip-icon {
+      width: 14px;
+      height: 14px;
+      opacity: 0.7;
+    }
+    lucide-icon{
+      .lucide{
+        width: 14px;
+      height: 14px;
+      }
+    }
+  }

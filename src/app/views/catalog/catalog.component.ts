@@ -20,7 +20,10 @@ import {
   ShoppingBag,
   ArrowLeft,
   ArrowRight,
-  ChevronRight
+  ChevronRight,
+  X,
+  FolderArchive,
+  Hash
 } from 'lucide-angular';
 import { MatIconModule } from '@angular/material/icon';
 
@@ -88,6 +91,48 @@ import { MatIconModule } from '@angular/material/icon';
               {{ cat }}
             </button>
           </div>
+        </div>
+
+        <div class="filters-wrapper" *ngIf="availableTags().length > 0" style="margin-top: 12px; border-top: 1px solid var(--border-color); padding-top: 12px;">
+          <div class="category-chips">
+            <span style="font-size: 0.8rem; font-weight: 600; color: var(--text-muted); margin-right: 12px; align-self: center; text-transform: uppercase;">Tags:</span>
+            <button 
+              *ngFor="let tag of availableTags()" 
+              type="button" 
+              class="category-chip tag-chip" 
+              [class.active]="selectedTags().includes(tag)"
+              (click)="toggleTag(tag)">
+              <span class="chip-text">{{ tag }}</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Filters Display -->
+        <div class="active-filters-panel" *ngIf="searchQuery() || selectedCategory() !== 'All' || selectedTags().length > 0">
+          <span class="active-label">Active Filters:</span>
+          
+          <span class="active-chip search-chip" *ngIf="searchQuery()">
+            "{{ searchQuery() }}"
+            <button class="clear-btn" (click)="onSearchChange('')"><lucide-icon name="x"
+            style="width:14px; height:14px;"
+            ></lucide-icon></button>
+          </span>
+          
+          <span class="active-chip cat-chip" *ngIf="selectedCategory() !== 'All'">
+            {{ selectedCategory() }}
+            <button class="clear-btn" (click)="onCategoryChange('All')"><lucide-icon name="x"
+             style="width:14px; height:14px;"
+            ></lucide-icon></button>
+          </span>
+          
+          <span class="active-chip tag-chip" *ngFor="let tag of selectedTags()">
+            {{ tag }}
+            <button class="clear-btn" (click)="toggleTag(tag)"><lucide-icon name="x"  style="width:14px; height:14px;"></lucide-icon></button>
+          </span>
+          
+          <button class="clear-all-btn" (click)="clearAllFilters()" *ngIf="(searchQuery() ? 1 : 0) + (selectedCategory() !== 'All' ? 1 : 0) + selectedTags().length > 1">
+            Clear All
+          </button>
         </div>
       </div>
 
@@ -197,22 +242,47 @@ export class CatalogComponent implements OnInit {
   readonly currentPage = signal<number>(1);
   readonly pageSize = signal<number>(8);
 
+  readonly selectedTags = signal<string[]>([]);
+
+  readonly availableTags = computed(() => {
+    const set = new Set<string>();
+    this.allMonograms().forEach(m => {
+      if (m.tags && Array.isArray(m.tags)) {
+        m.tags.forEach(t => set.add(t));
+      }
+    });
+    return Array.from(set).sort();
+  });
+
   readonly categories = computed(() => ['All', ...this.dbCategories().map(c => c.name)]);
 
   readonly filteredMonograms = computed(() => {
     const list = this.allMonograms();
     const query = this.searchQuery().toLowerCase().trim();
     const category = this.selectedCategory();
+    const tags = this.selectedTags();
 
-    return list.filter(m => {
+    const filtered = list.filter(m => {
       const lowerCat = category.toLowerCase();
       const matchesCategory = category === 'All' || m.category?.toLowerCase() === lowerCat;
       const matchesSearch = !query || 
         m.name.toLowerCase().includes(query) || 
         m.description.toLowerCase().includes(query) ||
-        m.category.toLowerCase().includes(query);
-      return matchesCategory && matchesSearch;
+        m.category.toLowerCase().includes(query) ||
+        (m.tags && m.tags.some(t => t.toLowerCase().includes(query)));
+      
+      const matchesTags = tags.length === 0 || tags.every(tag => m.tags?.includes(tag));
+        
+      return matchesCategory && matchesSearch && matchesTags;
     });
+
+    // Randomize the order (Fisher-Yates shuffle)
+    for (let i = filtered.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [filtered[i], filtered[j]] = [filtered[j], filtered[i]];
+    }
+
+    return filtered;
   });
 
   // Paginated Subset
@@ -269,6 +339,23 @@ export class CatalogComponent implements OnInit {
 
   onCategoryChange(cat: string): void {
     this.selectedCategory.set(cat);
+    this.currentPage.set(1);
+  }
+
+  toggleTag(tag: string): void {
+    this.selectedTags.update(tags => {
+      if (tags.includes(tag)) {
+        return tags.filter(t => t !== tag);
+      }
+      return [...tags, tag];
+    });
+    this.currentPage.set(1);
+  }
+
+  clearAllFilters(): void {
+    this.searchQuery.set('');
+    this.selectedCategory.set('All');
+    this.selectedTags.set([]);
     this.currentPage.set(1);
   }
 

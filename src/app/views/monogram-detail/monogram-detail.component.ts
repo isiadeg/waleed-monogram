@@ -6,7 +6,8 @@ import { MatButtonModule } from '@angular/material/button';
 import { MonogramBaseService } from '../../services/monogram.base.service';
 import { PurchaseBaseService } from '../../services/purchase.base.service';
 import { AuthBaseService } from '../../services/auth.base.service';
-import { Monogram, Purchase, UserProfile } from '../../models/types';
+import { CategoryBaseService } from '../../services/category.base.service';
+import { Monogram, Purchase, UserProfile, AppCategory } from '../../models/types';
 import { PricePipe } from '../../pipes/price.pipe';
 import { environment } from '../../../environments/environment';
 import { Subscription, combineLatest } from 'rxjs';
@@ -48,13 +49,11 @@ import {
         <div class="image-showcase glass-panel">
           <div class="image-frame">
             <img [src]="monogram()?.thumbnailUrl" [alt]="monogram()?.name" class="detail-image">
+            <div class="watermark-overlay-text">stitch by leed</div>
             <div class="watermark-tag">
               <lucide-icon name="sparkles" class="tag-icon"></lucide-icon>
               <span>Protected Preview</span>
             </div>
-          </div>
-          <div class="watermark-banner">
-            <span>Watermarks will be completely removed upon download validation.</span>
           </div>
         </div>
 
@@ -89,11 +88,21 @@ import {
                 </div>
                 <div class="spec-card">
                   <span class="spec-label">Optimal Size</span>
-                  <span class="spec-value">{{ monogram()?.dimensions || '4.5" x 5.5"' }}</span>
+                  <div class="spec-value" style="display: flex; flex-direction: column; gap: 4px;">
+                    <ng-container *ngIf="resolvedDimensions.length === 1 && resolvedDimensions[0].key === 'general'">
+                      <span>{{ resolvedDimensions[0].value }}</span>
+                    </ng-container>
+                    <ng-container *ngIf="resolvedDimensions.length > 1 || (resolvedDimensions.length === 1 && resolvedDimensions[0].key !== 'general')">
+                      <div *ngFor="let dim of resolvedDimensions" style="display: flex; justify-content: space-between; font-size: 0.9em;">
+                        <span class="text-muted" style="text-transform: capitalize; margin-right: 8px;">{{ dim.key }}:</span>
+                        <span style="text-align: right;">{{ dim.value }}</span>
+                      </div>
+                    </ng-container>
+                  </div>
                 </div>
                 <div class="spec-card">
                   <span class="spec-label">Stitch Count</span>
-                  <span class="spec-value">{{ monogram()?.stitchCount ? (monogram()?.stitchCount | number) : '—' }}</span>
+                  <span class="spec-value">{{ resolvedStitchCount }}</span>
                 </div>
                 
                 <!-- Commented out stitch density for later handling
@@ -105,7 +114,7 @@ import {
                 
                 <div class="spec-card">
                   <span class="spec-label">Color count</span>
-                  <span class="spec-value">{{ monogram()?.colorCount || '—' }}</span>
+                  <span class="spec-value">{{ resolvedColorCount }}</span>
                 </div>
                 
                 <!-- Commented out optimized for
@@ -199,9 +208,9 @@ import {
           </div>
 
           <!-- Physical Service CTA -->
-          <div class="physical-service-cta" style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-color);">
+          <div class="physical-service-cta" *ngIf="resolvedAllowPhysicalEmbroidery" style="margin-top: 24px; padding-top: 24px; border-top: 1px solid var(--border-color);">
             <h4 style="margin-bottom: 8px;">Want us to embroider this for you?</h4>
-            <p class="text-muted" style="margin-bottom: 16px; font-size: 0.95rem;">You can provide your own fabric and we'll stitch this exact design for you at our shop.</p>
+            <p class="text-muted" style="margin-bottom: 16px; font-size: 0.95rem;">Let our experts stitch this exact design for you for a perfect finish.</p>
             <a 
               mat-stroked-button 
               [routerLink]="['/physical-embroidery']" 
@@ -233,7 +242,7 @@ import {
     </ng-template>
 
     <!-- Sticky Upsell Banner for Physical Embroidery -->
-    <div class="sticky-upsell-banner glass-panel" *ngIf="monogram()">
+    <div class="sticky-upsell-banner glass-panel" *ngIf="monogram() && resolvedAllowPhysicalEmbroidery">
       <div class="banner-content">
         <span class="banner-text">No machine? Let us embroider it for you!</span>
         <a mat-flat-button color="accent" [routerLink]="['/physical-embroidery']" [queryParams]="{monogramId: monogram()?.id}" class="banner-btn">
@@ -250,6 +259,7 @@ export class MonogramDetailComponent implements OnInit, OnDestroy {
   private readonly monogramService = inject(MonogramBaseService);
   private readonly purchaseService = inject(PurchaseBaseService);
   private readonly authService = inject(AuthBaseService);
+  private readonly categoryService = inject(CategoryBaseService);
 
   formatFabrics(fabrics: string[] | string | undefined): string {
     if (!fabrics) return 'Linens, Jackets, Shirts';
@@ -273,8 +283,83 @@ export class MonogramDetailComponent implements OnInit, OnDestroy {
   readonly monogram = signal<Monogram | null>(null);
   readonly currentUser = signal<UserProfile | null>(null);
   readonly purchase = signal<Purchase | null>(null);
+  readonly category = signal<AppCategory | null>(null);
   readonly isLoading = signal<boolean>(true);
   readonly isActionLoading = signal<boolean>(false);
+
+  get resolvedAllowPhysicalEmbroidery(): boolean {
+    const mono = this.monogram();
+    if (mono && mono.allowPhysicalEmbroidery) return true;
+    const cat = this.category();
+    if (cat && cat.allowPhysicalEmbroidery) return true;
+    return false;
+  }
+
+  get resolvedStitchCount(): string {
+    const mono = this.monogram();
+    if (!mono) return '—';
+    if (mono.stitchCount) return mono.stitchCount.toLocaleString();
+    const cat = this.category();
+    if (cat && cat.stitchCount) return cat.stitchCount.toLocaleString();
+    return '—';
+  }
+
+  get resolvedColorCount(): string {
+    const mono = this.monogram();
+    if (!mono) return '—';
+    if (mono.colorCount) return mono.colorCount.toString();
+    const cat = this.category();
+    if (cat && cat.colorCount) return cat.colorCount.toString();
+    return '—';
+  }
+
+  get resolvedDimensions(): { key: string, value: string }[] {
+    const mono = this.monogram();
+    if (!mono) return [{ key: 'general', value: '—' }];
+    
+    let monoDims: Record<string, string> = {};
+    if (typeof mono.dimensions === 'string') {
+      try {
+        monoDims = JSON.parse(mono.dimensions);
+      } catch {
+        monoDims = { 'general': mono.dimensions };
+      }
+    } else if (mono.dimensions) {
+      monoDims = mono.dimensions;
+    }
+
+    const cat = this.category();
+    let defaultDims: Record<string, string> = {};
+    if (cat) {
+      if (typeof cat.defaultDimensions === 'string') {
+        try { defaultDims = JSON.parse(cat.defaultDimensions); } catch {}
+      } else if (cat.defaultDimensions) {
+        defaultDims = cat.defaultDimensions;
+      }
+    }
+    
+    const keys = new Set([...Object.keys(monoDims), ...Object.keys(defaultDims)]);
+    if (cat && cat.dimensionKeys) {
+      cat.dimensionKeys.forEach(k => keys.add(k));
+    }
+    
+    if (keys.size === 0) {
+      return [{ key: 'general', value: '—' }];
+    }
+
+    const result: { key: string, value: string }[] = [];
+    keys.forEach(key => {
+      let val = monoDims[key];
+      if (!val) val = defaultDims[key];
+      if (!val && key === 'general') val = '—';
+      if (!val) val = '—';
+      if (val) {
+        result.push({ key, value: val });
+      }
+    });
+
+    return result.length > 0 ? result : [{ key: 'general', value: '—' }];
+  }
 
   private sub: Subscription | null = null;
   private monogramId: string = '';
@@ -289,14 +374,17 @@ export class MonogramDetailComponent implements OnInit, OnDestroy {
     // Record detail page view impression
     void this.monogramService.incrementViews(this.monogramId);
 
-    // Subscribe to both auth status and monogram details
+    // Subscribe to both auth status, monogram details, and categories
     this.sub = combineLatest([
       this.authService.getCurrentUser(),
-      this.monogramService.getMonogram(this.monogramId)
+      this.monogramService.getMonogram(this.monogramId),
+      this.categoryService.getCategories()
     ]).subscribe({
-      next: ([user, mono]) => {
+      next: ([user, mono, categories]) => {
         this.currentUser.set(user);
         this.monogram.set(mono);
+        const catMatch = mono ? categories.find(c => c.name?.toLowerCase().trim() === mono.category?.toLowerCase().trim()) || null : null;
+        this.category.set(catMatch);
         this.isLoading.set(false);
 
         // If logged in and monogram is found, subscribe to purchases

@@ -96,11 +96,6 @@ export class PhysicalEmbroideryComponent implements OnInit {
       return;
     }
 
-    if (!this.fabricDetails()) {
-      this.errorMessage.set('Please provide fabric and delivery details.');
-      return;
-    }
-
     this.isSubmitting.set(true);
     this.errorMessage.set('');
     this.successMessage.set('');
@@ -115,7 +110,7 @@ export class PhysicalEmbroideryComponent implements OnInit {
         type: 'physical_embroidery',
         monogramId: this.selectedMonogramId(),
         monogramName: selectedMono?.name,
-        fabricDetails: this.fabricDetails()
+        fabricDetails: 'Not specified (Field hidden per request)'
       });
 
       this.successMessage.set('Request submitted successfully!');

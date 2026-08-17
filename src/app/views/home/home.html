@@ -60,28 +60,36 @@
 
     <div class="hero-right-gallery">
       <div class="slideshow-container glass-panel">
-        <div class="slide-item-wrapper" *ngFor="let slide of displaySlides(); let i = index" [class.active]="currentSlideIndex() === i">
-          <div class="slide-image-container">
-            <img [src]="slide.image" [alt]="slide.name" class="slide-img" />
-            <div class="watermark-overlay-preview">
-              <span class="stamp-text">{{ slide.category }}</span>
+        <!-- Loader -->
+        <div class="loading-state" *ngIf="isLoading()" style="display: flex; justify-content: center; align-items: center; height: 100%; flex-direction: column;">
+          <lucide-icon name="loader-2" class="spin-icon" style="animation: spin 2s linear infinite; width: 40px; height: 40px; color: var(--primary-500);"></lucide-icon>
+          <p style="margin-top: 16px; color: var(--text-muted); font-size: 0.9rem;">Fetching products...</p>
+        </div>
+
+        <ng-container *ngIf="!isLoading()">
+          <div class="slide-item-wrapper" *ngFor="let slide of displaySlides(); let i = index" [class.active]="currentSlideIndex() === i">
+            <div class="slide-image-container">
+              <img [src]="slide.image" [alt]="slide.name" class="slide-img" />
+              <div class="watermark-overlay-preview">
+                <span class="stamp-text">{{ slide.category }}</span>
+              </div>
+            </div>
+            <div class="slide-details-card glass-panel">
+              <span class="slide-category">{{ slide.category }}</span>
+              <h3 class="slide-name">{{ slide.name }}</h3>
+              <p class="slide-desc">{{ slide.description }}</p>
             </div>
           </div>
-          <div class="slide-details-card glass-panel">
-            <span class="slide-category">{{ slide.category }}</span>
-            <h3 class="slide-name">{{ slide.name }}</h3>
-            <p class="slide-desc">{{ slide.description }}</p>
+          <div class="slideshow-dots" *ngIf="displaySlides().length > 1">
+            <button
+              type="button"
+              *ngFor="let dot of displaySlides(); let idx = index"
+              class="dot-btn"
+              [class.active]="currentSlideIndex() === idx"
+              (click)="setSlide(idx)">
+            </button>
           </div>
-        </div>
-        <div class="slideshow-dots">
-          <button
-            type="button"
-            *ngFor="let dot of displaySlides(); let idx = index"
-            class="dot-btn"
-            [class.active]="currentSlideIndex() === idx"
-            (click)="setSlide(idx)">
-          </button>
-        </div>
+        </ng-container>
       </div>
     </div>
   </section>
@@ -167,6 +175,7 @@
         <button class="chip" [class.active]="activeTab() === 'new'" (click)="setTab('new')">New Arrivals</button>
         <button class="chip" [class.active]="activeTab() === 'trending'" (click)="setTab('trending')">Trending</button>
         <button class="chip" [class.active]="activeTab() === 'kaftan'" (click)="setTab('kaftan')">Kaftans</button>
+        <button class="chip" [class.active]="activeTab() === 'agbada'" (click)="setTab('agbada')">Agbada</button>
       </div>
     </div>
 
@@ -176,16 +185,22 @@
     </div>
 
     <div class="tab-products-grid minimal-grid" #activeGrid>
-      <a [routerLink]="['/monogram', prod.id]" class="product-minimal-card" *ngFor="let prod of currentTabProducts()">
-        <div class="prod-image-wrapper">
-          <img [src]="prod.image" [alt]="prod.name" />
-          <span class="badge trending-badge" *ngIf="prod.badge">{{ prod.badge }}</span>
-        </div>
-        <div class="prod-info-minimal">
-          <h3 class="minimal-name">{{ prod.name }}</h3>
-          <span class="minimal-price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
-        </div>
-      </a>
+      <div class="loading-state" *ngIf="isLoading()" style="display: flex; justify-content: center; align-items: center; width: 100%; grid-column: 1 / -1; min-height: 200px; flex-direction: column;">
+        <lucide-icon name="loader-2" class="spin-icon" style="animation: spin 2s linear infinite; width: 40px; height: 40px; color: var(--primary-500);"></lucide-icon>
+        <p style="margin-top: 16px; color: var(--text-muted); font-size: 0.9rem;">Fetching products...</p>
+      </div>
+      <ng-container *ngIf="!isLoading()">
+        <a [routerLink]="['/monogram', prod.id]" class="product-minimal-card" *ngFor="let prod of currentTabProducts()">
+          <div class="prod-image-wrapper">
+            <img [src]="prod.image" [alt]="prod.name" />
+            <span class="badge trending-badge" *ngIf="prod.badge">{{ prod.badge }}</span>
+          </div>
+          <div class="prod-info-minimal">
+            <h3 class="minimal-name">{{ prod.name }}</h3>
+            <span class="minimal-price">{{ currencySymbol }}{{ prod.price | number:'1.0-0' }}</span>
+          </div>
+        </a>
+      </ng-container>
     </div>
   </section>
 

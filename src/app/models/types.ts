@@ -20,7 +20,7 @@ export interface Monogram {
   
   // Professional Specs
   stitchCount?: number;
-  dimensions?: string;        // e.g., "20 x 24 inches"
+  dimensions?: Record<string, string> | string;        // e.g., "20 x 24 inches" or { neck: "10x10", flap: "5x5" }
   stitchDensity?: string;     // e.g., "High Density", "Standard"
   optimalFabric?: string[];   // Array of fabric names
   colorCount?: number;
@@ -31,6 +31,9 @@ export interface Monogram {
   // Metrics & Stats
   views?: number;
   purchaseCount?: number;
+
+  // Features
+  allowPhysicalEmbroidery?: boolean;
 }
 
 export interface Purchase {
@@ -58,6 +61,14 @@ export interface AppCategory {
   description: string;
   imageUrl: string;
   createdAt: any;
+  
+  // Category-level fallback settings
+  stitchCount?: number;
+  colorCount?: number;
+  dimensionKeys?: string[]; // e.g., ["neck", "flap", "pocket"]
+  defaultDimensions?: Record<string, string>; // Fallback dimensions map
+  
+  allowPhysicalEmbroidery?: boolean;
 }
 
 

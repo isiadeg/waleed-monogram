@@ -1,4 +1,4 @@
-.catalog-container {
+﻿.catalog-container {
   display: flex;
   flex-direction: column;
   gap: 32px;
@@ -573,4 +573,90 @@
   gap:30px;
   align-items: center !important;
   width: 100%;
+}
+
+.active-filters-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin-top: 16px;
+  padding: 12px;
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  border: 1px solid var(--border-color);
+
+  .active-label {
+    font-size: 0.85rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    margin-right: 8px;
+  }
+
+  .active-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: var(--surface-color);
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: var(--text-color);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--shadow-sm);
+
+    .chip-icon {
+      width: 14px;
+      height: 14px;
+      opacity: 0.7;
+    }
+    lucide-icon{
+      .lucide{
+        width: 14px;
+      height: 14px;
+      }
+    }
+    &.search-chip { border-color: rgba(99, 102, 241, 0.4); background: rgba(99, 102, 241, 0.05); }
+    &.cat-chip { border-color: rgba(236, 72, 153, 0.4); background: rgba(236, 72, 153, 0.05); }
+    &.tag-chip { border-color: rgba(212, 175, 55, 0.4); background: rgba(212, 175, 55, 0.05); }
+
+    .clear-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 0;
+      margin-left: 4px;
+      transition: color 0.2s;
+
+      lucide-icon {
+        width: 14px;
+        height: 14px;
+      }
+
+      &:hover {
+        color: var(--danger-color, #ef4444);
+      }
+    }
+  }
+
+  .clear-all-btn {
+    background: none;
+    border: none;
+    color: var(--primary-500);
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: auto;
+    text-decoration: underline;
+
+    &:hover {
+      color: var(--primary-600);
+    }
+  }
 }

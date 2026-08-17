@@ -142,6 +142,7 @@
   border: 2px dashed var(--border-color);
   background: rgba(255, 255, 255, 0.01);
   transition: all 0.2s ease;
+  flex-wrap: wrap;
 
   .dark-theme & {
     background: rgba(0, 0, 0, 0.1);
@@ -292,6 +293,64 @@
   line-height: 1.4;
 }
 
+// --- TAB 6: CATEGORIES ---
+::ng-deep .categories-tab {
+  .category-form {
+    // max-width: 900px;
+    // margin: 0 auto;
+    // display: flex;
+    // flex-direction: column;
+    // gap: 24px;
+      max-width: 650px;
+    align-items: flex-start;
+    margin: 0 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    padding-bottom: 20px;
+  }
+.panel-subtitle{
+  margin-left: 20px;
+}
+
+  .field-group-panel {
+    background: rgba(255, 255, 255, 0.015);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    padding: 24px;
+    display: flex;
+    width: 100%;
+    flex-direction: row;
+    flex-wrap: wrap;
+
+    .group-title {
+      margin-top: 0;
+      margin-bottom: 16px;
+      color: var(--text-color);
+      font-size: 1.05rem;
+      flex: 1 1 100%;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 8px;
+    }
+    
+    .dark-theme & {
+      background: rgba(0, 0, 0, 0.15);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+  }
+
+  .row-fields {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+
+    .half-width {
+      // flex: 1 1 calc(50% - 8px);
+      min-width: 246px;
+    }
+  }
+}
+
 // --- TAB 2: BULK IMPORT ---
 .bulk-import-tab {
   display: flex;
@@ -351,7 +410,8 @@
 
 // --- TAB 2 & 3: TABLES STYLING (INVENTORY & ORDERS) ---
 .inventory-table-container,
-.orders-table-container {
+.orders-table-container,
+.table-container {
   overflow-x: auto;
   border-radius: 12px;
   border: 1px solid var(--border-color);
@@ -364,13 +424,11 @@
 }
 
 // Main Table design
-table.inventory-table,
-table.orders-table {
+table.inventory-table, table.orders-table {
   width: 100%;
   border-collapse: collapse;
-  text-align: left;
-  font-size: 0.85rem;
-
+  table-layout: auto;
+  
   th,
   td {
     padding: 16px 20px;
@@ -385,6 +443,7 @@ table.orders-table {
     font-size: 0.75rem;
     letter-spacing: 0.05em;
     color: var(--text-muted);
+    text-align: left;
 
     .dark-theme & {
       background: rgba(0, 0, 0, 0.25);
@@ -410,6 +469,16 @@ table.orders-table {
 
 // Inventory columns specific
 .inventory-table {
+  .table-thumbnail {
+    width: 50px;
+    height: 50px;
+    object-fit: cover;
+    border-radius: 6px;
+    background: #0f172a;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    display: block;
+  }
+
   .col-preview {
     width: 80px;
 

@@ -50,7 +50,12 @@ export class SupabaseCategoryService extends CategoryBaseService {
       id,
       name: category.name,
       description: category.description,
-      image_url: category.imageUrl
+      image_url: category.imageUrl,
+      allow_physical_embroidery: category.allowPhysicalEmbroidery || false,
+      stitch_count: category.stitchCount,
+      color_count: category.colorCount,
+      dimension_keys: category.dimensionKeys,
+      default_dimensions: category.defaultDimensions
     }]);
 
     if (error) throw error;
@@ -78,6 +83,11 @@ export class SupabaseCategoryService extends CategoryBaseService {
     if (category.name !== undefined) payload.name = category.name;
     if (category.description !== undefined) payload.description = category.description;
     if (category.imageUrl !== undefined) payload.image_url = category.imageUrl;
+    if (category.allowPhysicalEmbroidery !== undefined) payload.allow_physical_embroidery = category.allowPhysicalEmbroidery;
+    if (category.stitchCount !== undefined) payload.stitch_count = category.stitchCount;
+    if (category.colorCount !== undefined) payload.color_count = category.colorCount;
+    if (category.dimensionKeys !== undefined) payload.dimension_keys = category.dimensionKeys;
+    if (category.defaultDimensions !== undefined) payload.default_dimensions = category.defaultDimensions;
 
     const { error } = await this.supabase.client.from('categories')
       .update(payload)
@@ -92,7 +102,12 @@ export class SupabaseCategoryService extends CategoryBaseService {
       name: d.name,
       description: d.description,
       imageUrl: d.image_url,
-      createdAt: d.created_at
+      createdAt: d.created_at,
+      allowPhysicalEmbroidery: d.allow_physical_embroidery || false,
+      stitchCount: d.stitch_count,
+      colorCount: d.color_count,
+      dimensionKeys: d.dimension_keys,
+      defaultDimensions: d.default_dimensions
     };
   }
 }

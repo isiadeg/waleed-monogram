@@ -1,6 +1,20 @@
 {
   "name": "monogram-shop",
   "version": "0.0.0",
+  "private": true,
+  "description": "This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 21.2.12.",
+  "homepage": "https://github.com/isiadeg/waleed-monogram#readme",
+  "bugs": {
+    "url": "https://github.com/isiadeg/waleed-monogram/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/isiadeg/waleed-monogram.git"
+  },
+  "license": "ISC",
+  "author": "",
+  "type": "commonjs",
+  "main": "test-supabase.js",
   "scripts": {
     "ng": "ng",
     "start": "ng serve",
@@ -10,8 +24,6 @@
     "bulk:upload-monograms": "node scripts/bulk-upload-monograms.mjs",
     "serve:ssr:monogram-shop": "node dist/monogram-shop/server/server.mjs"
   },
-  "private": true,
-  "packageManager": "npm@11.12.1",
   "dependencies": {
     "@angular/animations": "^21.2.0",
     "@angular/cdk": "^21.2.12",
@@ -33,7 +45,8 @@
     "lucide-angular": "^1.0.0",
     "read-excel-file": "^9.2.0",
     "rxjs": "~7.8.0",
-    "tslib": "^2.3.0"
+    "tslib": "^2.3.0",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@angular/build": "^21.2.12",
@@ -46,5 +59,6 @@
     "prettier": "^3.8.1",
     "typescript": "~5.9.2",
     "vitest": "^4.0.8"
-  }
+  },
+  "packageManager": "npm@11.12.1"
 }

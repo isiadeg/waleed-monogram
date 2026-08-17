@@ -63,8 +63,16 @@ export class SupabaseMonogramService extends MonogramBaseService {
       category: metadata.category,
       thumbnail_url: thumbUrl,
       original_file_path: origPath,
-      original_file_name: originalFile.name
-      // Note: mapping other fields from metadata if they exist in schema
+      original_file_name: originalFile.name,
+      allow_physical_embroidery: metadata.allowPhysicalEmbroidery || false,
+      stitch_count: metadata.stitchCount,
+      color_count: metadata.colorCount,
+      dimensions: metadata.dimensions,
+      stitch_density: metadata.stitchDensity,
+      optimal_fabric: metadata.optimalFabric,
+      hoop_size: metadata.hoopSize,
+      tags: metadata.tags,
+      available_formats: metadata.availableFormats
     }]);
     
     if (error) throw error;
@@ -95,7 +103,16 @@ export class SupabaseMonogramService extends MonogramBaseService {
       category: updates.category,
       ...(thumbUrl && { thumbnail_url: thumbUrl }),
       ...(origPath && { original_file_path: origPath }),
-      ...(origName && { original_file_name: origName })
+      ...(origName && { original_file_name: origName }),
+      allow_physical_embroidery: updates.allowPhysicalEmbroidery,
+      stitch_count: updates.stitchCount,
+      color_count: updates.colorCount,
+      dimensions: updates.dimensions,
+      stitch_density: updates.stitchDensity,
+      optimal_fabric: updates.optimalFabric,
+      hoop_size: updates.hoopSize,
+      tags: updates.tags,
+      available_formats: updates.availableFormats
     }).eq('id', id);
 
     if (error) throw error;
@@ -189,14 +206,15 @@ export class SupabaseMonogramService extends MonogramBaseService {
       originalFileName: d.original_file_name,
       createdAt: d.created_at,
       // Default to optional fields
-      stitchCount: 0,
-      dimensions: '',
-      stitchDensity: '',
-      optimalFabric: [],
-      colorCount: 0,
-      hoopSize: '',
-      tags: [],
-      availableFormats: [],
+      allowPhysicalEmbroidery: d.allow_physical_embroidery || false,
+      stitchCount: d.stitch_count || 0,
+      dimensions: d.dimensions || {},
+      stitchDensity: d.stitch_density || '',
+      optimalFabric: d.optimal_fabric || [],
+      colorCount: d.color_count || 0,
+      hoopSize: d.hoop_size || '',
+      tags: d.tags || [],
+      availableFormats: d.available_formats || [],
       views: 0,
       purchaseCount: 0
     };

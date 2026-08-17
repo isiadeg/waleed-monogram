@@ -1,5 +1,6 @@
-import { Component, inject, Inject, signal, computed, OnInit, OnDestroy } from '@angular/core';
+import { Component, inject, Inject, signal, computed, OnInit, OnDestroy, ViewChild, TemplateRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { MatAutocompleteModule, MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
 import { MatSnackBarModule, MatSnackBar } from '@angular/material/snack-bar';
 import { MatDialogModule, MatDialog, MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { FormsModule } from '@angular/forms';
@@ -11,6 +12,7 @@ import { MatSelectModule } from '@angular/material/select';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatChipsModule, MatChipInputEvent } from '@angular/material/chips';
+import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatIconModule } from '@angular/material/icon';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { MonogramBaseService } from '../../services/monogram.base.service';
@@ -52,6 +54,7 @@ import { environment } from '../../../environments/environment';
 import { Subscription } from 'rxjs';
 import JSZip from 'jszip';
 import { readSheet } from 'read-excel-file/browser';
+import * as XLSX from 'xlsx';
 import {
   LucideAngularModule,
   Plus,
@@ -67,6 +70,7 @@ import {
 } from 'lucide-angular';
 
 interface BulkImportRow {
+  id?: string;
   code: string;
   name: string;
   category: string;
@@ -103,8 +107,10 @@ interface BulkImportRow {
     MatSelectModule,
     MatButtonModule,
     MatCheckboxModule,
+    MatSlideToggleModule,
     MatChipsModule,
     MatIconModule,
+    MatAutocompleteModule,
     LucideAngularModule,
     PricePipe
   ],
@@ -153,7 +159,7 @@ interface BulkImportRow {
                   <div class="row-fields">
                     <mat-form-field appearance="outline" class="half-width">
                       <mat-label>Category</mat-label>
-                      <mat-select name="category" ngModel required>
+                      <mat-select name="category" [ngModel]="uploadSelectedCategoryName()" (ngModelChange)="onUploadCategoryChange($event)" required>
                         <mat-option *ngFor="let cat of dbCategories()" [value]="cat.name">{{ cat.name }}</mat-option>
                       </mat-select>
                     </mat-form-field>
@@ -193,12 +199,45 @@ interface BulkImportRow {
                     <div class="row-fields">
                       <mat-form-field appearance="outline" class="half-width">
                         <mat-label>Stitch Count</mat-label>
-                        <input matInput type="number" name="stitchCount" ngModel placeholder="e.g. 45000">
+                        <input matInput type="number" name="stitchCount" ngModel [placeholder]="getPlaceholder('stitchCount', 'e.g. 45000')">
                       </mat-form-field>
                       <mat-form-field appearance="outline" class="half-width">
-                        <mat-label>Dimensions</mat-label>
-                        <input matInput name="dimensions" ngModel placeholder="e.g. 20 x 24 inches">
+                        <mat-label>Color Count</mat-label>
+                        <input matInput type="number" name="colorCount" ngModel [placeholder]="getPlaceholder('colorCount', 'e.g. 3')">
                       </mat-form-field>
+                    </div>
+                    
+                    <div class="dynamic-dimensions-container">
+                      <mat-form-field appearance="outline" class="full-width" [floatLabel]="'always'">
+                        <mat-label>Product Dimension Keys (e.g. neck, flap, pocket)</mat-label>
+                        <mat-chip-grid #uploadDimGrid aria-label="Product dimension keys">
+                          <mat-chip-row *ngFor="let key of uploadDimensionKeys()" (removed)="removeUploadDimensionKey(key)">
+                            {{key}}
+                            <button matChipRemove [attr.aria-label]="'remove ' + key" class="chip-remove-btn">
+                              <span aria-hidden="true">&times;</span>
+                            </button>
+                          </mat-chip-row>
+                          <input placeholder="Add product dimension key..."
+                                 [matChipInputFor]="uploadDimGrid"
+                                 [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                                 [matChipInputAddOnBlur]="addOnBlur"
+                                 (matChipInputTokenEnd)="addUploadDimensionKey($event)">
+                        </mat-chip-grid>
+                        <mat-hint>Keywords for Optimal Size fields. Inherited from category but can be customized.</mat-hint>
+                      </mat-form-field>
+
+                      <div class="row-fields" style="flex-wrap: wrap;" *ngIf="uploadDimensionKeys().length > 0">
+                        <mat-form-field appearance="outline" class="half-width" *ngFor="let key of uploadDimensionKeys()">
+                          <mat-label>{{ key | titlecase }} Size</mat-label>
+                          <input matInput [value]="uploadDimensions()[key] || ''" (input)="updateUploadDimension(key, $any($event.target).value)" [placeholder]="getDimPlaceholder(key)">
+                        </mat-form-field>
+                      </div>
+                    </div>
+                    
+                    <div style="margin: 16px 0;">
+                      <mat-slide-toggle name="allowPhysicalEmbroidery" ngModel color="primary">
+                        Allow Physical Embroidery for this Design
+                      </mat-slide-toggle>
                     </div>
                     <div class="row-fields">
                       <mat-form-field appearance="outline" class="half-width">
@@ -208,10 +247,6 @@ interface BulkImportRow {
                           <mat-option value="Standard">Standard</mat-option>
                           <mat-option value="Light/Run">Light/Run</mat-option>
                         </mat-select>
-                      </mat-form-field>
-                      <mat-form-field appearance="outline" class="half-width">
-                        <mat-label>Color Count</mat-label>
-                        <input matInput type="number" name="colorCount" ngModel placeholder="e.g. 1">
                       </mat-form-field>
                     </div>
                     <mat-form-field appearance="outline" class="full-width">
@@ -228,6 +263,31 @@ interface BulkImportRow {
                                [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
                                [matChipInputAddOnBlur]="addOnBlur"
                                (matChipInputTokenEnd)="addFabric($event)">
+                      </mat-chip-grid>
+                    </mat-form-field>
+
+                    <mat-form-field appearance="outline" class="full-width">
+                      <mat-label>Tags (Searchable Keywords)</mat-label>
+                      <mat-chip-grid #keywordTagGrid aria-label="Tag selection">
+                        <mat-chip-row *ngFor="let tag of monogramTags()" (removed)="removeKeywordTag(tag)">
+                          {{tag}}
+                          <button matChipRemove [attr.aria-label]="'remove ' + tag" class="chip-remove-btn">
+                            <span aria-hidden="true">&times;</span>
+                          </button>
+                        </mat-chip-row>
+                        <input placeholder="Add tag (Enter to add)..."
+                               #tagInput
+                               [matChipInputFor]="keywordTagGrid"
+                               [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                               [matChipInputAddOnBlur]="addOnBlur"
+                               (matChipInputTokenEnd)="addKeywordTag($event)"
+                               [matAutocomplete]="auto"
+                               (input)="tagSearchText.set($any($event.target).value)">
+                        <mat-autocomplete #auto="matAutocomplete" (optionSelected)="selectedAutocompleteTag($event, tagInput)">
+                          <mat-option *ngFor="let tag of filteredAvailableTags()" [value]="tag">
+                            {{tag}}
+                          </mat-option>
+                        </mat-autocomplete>
                       </mat-chip-grid>
                     </mat-form-field>
 
@@ -506,6 +566,11 @@ interface BulkImportRow {
                   <mat-option *ngFor="let cat of dbCategories()" [value]="cat.name">{{ cat.name }}</mat-option>
                 </mat-select>
               </mat-form-field>
+              
+              <button mat-stroked-button color="primary" style="height: 56px;" (click)="exportCatalogToExcel()">
+                <lucide-icon name="download" class="btn-icon"></lucide-icon>
+                <span>Export to Excel</span>
+              </button>
             </div>
 
             <div class="inventory-table-container glass-panel">
@@ -736,117 +801,55 @@ interface BulkImportRow {
               </div>
             </div>
           </div>
-        </mat-tab>
-
-        <!-- TAB 6: MANAGE CATEGORIES -->
+        </mat-tab>        <!-- TAB 6: MANAGE CATEGORIES -->
         <mat-tab label="Manage Categories">
           <div class="tab-content categories-tab">
-            <h2 class="section-title">Manage Categories</h2>
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px;">
+              <h2 class="section-title" style="margin: 0;">Manage Categories</h2>
+              <button mat-flat-button color="primary" (click)="openAddCategoryDialog()">
+                <lucide-icon name="plus" class="btn-icon"></lucide-icon> Add New Category
+              </button>
+            </div>
             
-            <div class="admin-panels">
-              <!-- Add New Category -->
-              <div class="admin-panel glass-panel">
-                <h3 class="panel-subtitle">{{ editingCategoryId() ? 'Edit Category' : 'Add New Category' }}</h3>
-                <form #catForm="ngForm" (ngSubmit)="onAddCategory(catForm)" class="category-form">
-                  <div *ngIf="catError()" class="error-banner">{{ catError() }}</div>
-                  <div *ngIf="catSuccess()" class="success-banner">{{ catSuccess() }}</div>
-
-                  <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Category Name</mat-label>
-                    <input matInput name="name" ngModel required>
-                  </mat-form-field>
-                  
-                  <mat-form-field appearance="outline" class="full-width">
-                    <mat-label>Description</mat-label>
-                    <input matInput name="description" ngModel required>
-                  </mat-form-field>
-
-                  <!-- Hybrid Image Input -->
-                  <div class="hybrid-image-input glass-panel" style="margin-bottom: 24px; padding: 16px; border-radius: 8px;">
-                    <label class="field-label" style="display: block; margin-bottom: 12px;">Category Image</label>
-                    
-                    <div class="file-dropzone glass-panel" [class.selected]="categoryImageFile() || categoryImagePreviewUrl()" style="margin-bottom: 16px;">
-                      <img *ngIf="categoryImagePreviewUrl()" [src]="categoryImagePreviewUrl()" class="preview-thumbnail-img" style="max-height: 120px;">
-                      <lucide-icon *ngIf="!categoryImagePreviewUrl()" name="image" class="dropzone-icon"></lucide-icon>
-                      
-                      <div class="dropzone-text">
-                        <p class="text-muted" *ngIf="!categoryImageFile() && !categoryImagePreviewUrl()">Click to upload image (Max 5MB)</p>
-                        <p class="filename" *ngIf="categoryImageFile()">{{ categoryImageFile()?.name }}</p>
+            <div class="table-container glass-panel">
+              <table class="inventory-table">
+                <thead>
+                  <tr>
+                    <th>Image</th>
+                    <th>Name</th>
+                    <th>Description</th>
+                    <th>Phys. Emb.</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr *ngIf="dbCategories().length === 0">
+                    <td colspan="5" style="text-align: center; padding: 24px;" class="text-muted">No categories found.</td>
+                  </tr>
+                  <tr *ngFor="let cat of dbCategories()">
+                    <td>
+                      <img [src]="cat.imageUrl" class="table-thumbnail">
+                    </td>
+                    <td><strong>{{ cat.name }}</strong></td>
+                    <td><span class="text-muted">{{ cat.description }}</span></td>
+                    <td>
+                      <span class="status-badge" [class.ready]="cat.allowPhysicalEmbroidery" [class.error]="!cat.allowPhysicalEmbroidery">
+                        {{ cat.allowPhysicalEmbroidery ? 'Yes' : 'No' }}
+                      </span>
+                    </td>
+                    <td>
+                      <div class="actions">
+                        <button mat-icon-button color="primary" (click)="openViewCategoryDialog(cat)" matTooltip="View / Edit">
+                          <lucide-icon name="edit-2" class="btn-icon"></lucide-icon>
+                        </button>
+                        <button mat-icon-button color="warn" (click)="onDeleteCategory(cat.id)" [disabled]="isDeletingCategory() === cat.id" class="delete-btn">
+                          <lucide-icon name="trash-2" class="btn-icon"></lucide-icon>
+                        </button>
                       </div>
-                      <button mat-stroked-button type="button" (click)="catImageInput.click()" class="file-select-btn">
-                        {{ categoryImageFile() || categoryImagePreviewUrl() ? 'Change File' : 'Select File' }}
-                      </button>
-                      <input 
-                        #catImageInput 
-                        type="file" 
-                        (change)="onCategoryFileSelected($event)" 
-                        style="display: none;" 
-                        accept="image/png, image/jpeg, image/webp">
-                    </div>
-
-                    <div style="display: flex; align-items: center; gap: 16px; margin-bottom: 8px;">
-                      <hr style="flex: 1; border-color: rgba(255,255,255,0.1);">
-                      <span class="text-muted" style="font-size: 0.8rem;">OR PROVIDE DIRECT URL</span>
-                      <hr style="flex: 1; border-color: rgba(255,255,255,0.1);">
-                    </div>
-
-                    <mat-form-field appearance="outline" class="full-width" style="margin-bottom: 0;">
-                      <mat-label>Image URL (Fallback)</mat-label>
-                      <input matInput name="imageUrl" ngModel placeholder="/assets/images/... or https://..." [required]="!categoryImageFile() && !categoryImagePreviewUrl()">
-                    </mat-form-field>
-                  </div>
-
-                  <div style="display: flex; gap: 12px;">
-                    <button 
-                      *ngIf="editingCategoryId()"
-                      mat-stroked-button 
-                      type="button" 
-                      (click)="cancelEditCategory(catForm)"
-                      class="submit-btn" style="flex: 1;">
-                      Cancel
-                    </button>
-                    <button 
-                      mat-flat-button 
-                      type="submit" 
-                      [disabled]="catForm.invalid || isAddingCategory()" 
-                      class="submit-btn" style="flex: 2;">
-                      <lucide-icon [name]="editingCategoryId() ? 'save' : 'plus'" class="btn-icon"></lucide-icon>
-                      <span>{{ isAddingCategory() ? 'Saving...' : (editingCategoryId() ? 'Save Changes' : 'Add Category') }}</span>
-                    </button>
-                  </div>
-                </form>
-              </div>
-
-              <!-- Existing Categories List -->
-              <div class="admin-panel glass-panel">
-                <h3 class="panel-subtitle">Existing Categories</h3>
-                <div class="categories-list">
-                  <div *ngFor="let cat of dbCategories()" class="category-list-item">
-                    <div class="cat-info">
-                      <strong>{{ cat.name }}</strong>
-                      <span class="text-muted">{{ cat.description }}</span>
-                    </div>
-                    <div class="actions">
-                      <button 
-                        mat-icon-button 
-                        color="primary" 
-                        (click)="editCategory(cat, catForm)"
-                        class="edit-btn">
-                        <lucide-icon name="edit-2" class="btn-icon"></lucide-icon>
-                      </button>
-                      <button 
-                        mat-icon-button 
-                        color="warn" 
-                        (click)="onDeleteCategory(cat.id)" 
-                        [disabled]="isDeletingCategory() === cat.id"
-                        class="delete-btn">
-                        <lucide-icon name="trash-2" class="btn-icon"></lucide-icon>
-                      </button>
-                    </div>
-                  </div>
-                  <div *ngIf="dbCategories().length === 0" class="text-muted">No categories found.</div>
-                </div>
-              </div>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </mat-tab>
@@ -947,10 +950,161 @@ interface BulkImportRow {
         </mat-tab>
       </mat-tab-group>
     </div>
+
+    <!-- Category Dialog Template -->
+    <ng-template #categoryDialogTemplate>
+      <div class="admin-panel glass-panel category-dialog-panel" style="margin: 0; padding: 32px; max-width: 900px; width: 100vw; max-height: 90vh; overflow-y: auto;">
+        <h3 class="panel-subtitle">
+          <lucide-icon [name]="isViewingCategory() ? 'info' : (editingCategoryId() ? 'edit' : 'plus')" class="btn-icon" style="vertical-align: middle; margin-right: 8px;"></lucide-icon>
+          {{ isViewingCategory() ? 'Category Details' : (editingCategoryId() ? 'Edit Category' : 'Add New Category') }}
+        </h3>
+        <form #catForm="ngForm" (ngSubmit)="onAddCategory(catForm)" class="category-form">
+          <div *ngIf="catError()" class="error-banner">{{ catError() }}</div>
+          <div *ngIf="catSuccess()" class="success-banner">{{ catSuccess() }}</div>
+
+          <fieldset [disabled]="isViewingCategory()" style="border: none; padding: 0; margin: 0;">
+            <div class="field-group-panel">
+              <mat-form-field appearance="outline" class="full-width" style="margin-bottom: 8px;" [floatLabel]="'always'">
+                <mat-label>Category Name</mat-label>
+                <input matInput name="name" [ngModel]="editingCategoryData().name" required>
+              </mat-form-field>
+              
+              <mat-form-field appearance="outline" class="full-width" style="margin-bottom: 0px;" [floatLabel]="'always'">
+                <mat-label>Description</mat-label>
+                <input matInput name="description" [ngModel]="editingCategoryData().description" required>
+              </mat-form-field>
+            </div>
+
+            <!-- Hybrid Image Input -->
+            <div class="hybrid-image-input glass-panel" style="margin-bottom: 24px; padding: 16px; border-radius: 8px;">
+              <label class="field-label" style="display: block; margin-bottom: 12px;">Category Image</label>
+              
+              <div class="file-dropzone glass-panel" [class.selected]="categoryImageFile() || categoryImagePreviewUrl()" style="margin-bottom: 16px;" [class.disabled]="isViewingCategory()">
+                <img *ngIf="categoryImagePreviewUrl()" [src]="categoryImagePreviewUrl()" class="preview-thumbnail-img" style="max-height: 120px;">
+                <lucide-icon *ngIf="!categoryImagePreviewUrl()" name="image" class="dropzone-icon"></lucide-icon>
+                
+                <div class="dropzone-text" *ngIf="!isViewingCategory()">
+                  <p class="text-muted" *ngIf="!categoryImageFile() && !categoryImagePreviewUrl()">Click to upload image (Max 5MB)</p>
+                  <p class="filename" *ngIf="categoryImageFile()">{{ categoryImageFile()?.name }}</p>
+                </div>
+                <button *ngIf="!isViewingCategory()" mat-stroked-button type="button" (click)="catImageInput.click()" class="file-select-btn">
+                  {{ categoryImageFile() || categoryImagePreviewUrl() ? 'Change File' : 'Select File' }}
+                </button>
+                <input 
+                  #catImageInput 
+                  type="file" 
+                  (change)="onCategoryFileSelected($event)" 
+                  style="display: none;" 
+                  accept="image/png, image/jpeg, image/webp"
+                  [disabled]="isViewingCategory()">
+              </div>
+
+              <div *ngIf="!isViewingCategory()" style="display: flex; align-items: center; gap: 16px; margin-bottom: 8px;">
+                <hr style="flex: 1; border-color: rgba(255,255,255,0.1);">
+                <span class="text-muted" style="font-size: 0.8rem;">OR PROVIDE DIRECT URL</span>
+                <hr style="flex: 1; border-color: rgba(255,255,255,0.1);">
+              </div>
+
+              <mat-form-field appearance="outline" class="full-width" style="margin-bottom: 0;" [floatLabel]="'always'">
+                <mat-label>Image URL (Fallback)</mat-label>
+                <input matInput name="imageUrl" [ngModel]="editingCategoryData().imageUrl" placeholder="/assets/images/... or https://..." [required]="!categoryImageFile() && !categoryImagePreviewUrl()">
+              </mat-form-field>
+            </div>
+            
+            <div class="field-group-panel">
+              <h4 class="group-title">Features</h4>
+              <div style="display: flex; align-items: center; gap: 12px; padding: 8px 0;">
+                <mat-slide-toggle name="allowPhysicalEmbroidery" [ngModel]="editingCategoryData().allowPhysicalEmbroidery" color="primary">
+                  Allow Physical Embroidery for this Category
+                </mat-slide-toggle>
+              </div>
+            </div>
+
+            <div class="field-group-panel">
+              <h4 class="group-title">Stitch & Color Defaults</h4>
+              <div class="row-fields">
+                <mat-form-field appearance="outline" class="half-width" [floatLabel]="'always'">
+                  <mat-label>Default Stitch Count</mat-label>
+                  <input matInput type="number" name="stitchCount" [ngModel]="editingCategoryData().stitchCount" placeholder="e.g. 45000">
+                </mat-form-field>
+                
+                <mat-form-field appearance="outline" class="half-width" [floatLabel]="'always'">
+                  <mat-label>Default Color Count</mat-label>
+                  <input matInput type="number" name="colorCount" [ngModel]="editingCategoryData().colorCount" placeholder="e.g. 3">
+                </mat-form-field>
+              </div>
+            </div>
+
+            <div class="field-group-panel">
+              <h4 class="group-title">Dimensional Setup</h4>
+              <mat-form-field appearance="outline" class="full-width" [floatLabel]="'always'">
+                <mat-label>Dimension Keys (e.g. neck, flap, pocket)</mat-label>
+                <mat-chip-grid #catDimGrid aria-label="Dimension keys">
+                  <mat-chip-row *ngFor="let key of catDimensionKeys()" (removed)="!isViewingCategory() ? removeCatDimensionKey(key) : null">
+                    {{key}}
+                    <button *ngIf="!isViewingCategory()" matChipRemove [attr.aria-label]="'remove ' + key" class="chip-remove-btn">
+                      <span aria-hidden="true">&times;</span>
+                    </button>
+                  </mat-chip-row>
+                  <input placeholder="Add dimension key..."
+                         *ngIf="!isViewingCategory()"
+                         [matChipInputFor]="catDimGrid"
+                         [matChipInputSeparatorKeyCodes]="separatorKeysCodes"
+                         [matChipInputAddOnBlur]="addOnBlur"
+                         (matChipInputTokenEnd)="addCatDimensionKey($event)"
+                         [disabled]="isViewingCategory()">
+                </mat-chip-grid>
+                <mat-hint *ngIf="!isViewingCategory()">Press Enter to add keywords for Optimal Size fields (if empty, defaults to 'general').</mat-hint>
+              </mat-form-field>
+
+              <div class="row-fields" *ngIf="catDimensionKeys().length > 0" style="flex-wrap: wrap; margin-top: 16px;">
+                <h4 style="width: 100%; margin-bottom: 8px; margin-top: 0;" class="text-muted">Default Optimal Sizes</h4>
+                <mat-form-field appearance="outline" class="half-width" *ngFor="let key of catDimensionKeys()" [floatLabel]="'always'">
+                  <mat-label>{{ key | titlecase }} Default Size</mat-label>
+                  <input matInput [value]="catDefaultDimensions()[key] || ''" (input)="updateCatDefaultDimension(key, $any($event.target).value)" [placeholder]="'e.g. 10x10 for ' + key">
+                </mat-form-field>
+              </div>
+            </div>
+          </fieldset>
+
+          <div style="display: flex; gap: 12px; margin-top: 24px;">
+            <button 
+              mat-stroked-button 
+              type="button" 
+              (click)="cancelEditCategory(catForm)"
+              class="submit-btn" style="flex: 1;">
+              Close
+            </button>
+            
+            <button *ngIf="isViewingCategory()"
+              mat-flat-button 
+              color="primary"
+              type="button" 
+              (click)="switchToEditCategory()" 
+              class="submit-btn" style="flex: 2;">
+              <lucide-icon name="edit-2" class="btn-icon"></lucide-icon>
+              <span>Edit Category</span>
+            </button>
+            
+            <button *ngIf="!isViewingCategory()"
+              mat-flat-button 
+              color="primary"
+              type="submit" 
+              [disabled]="catForm.invalid || isAddingCategory()" 
+              class="submit-btn" style="flex: 2;">
+              <lucide-icon [name]="editingCategoryId() ? 'save' : 'plus'" class="btn-icon"></lucide-icon>
+              <span>{{ isAddingCategory() ? 'Saving...' : (editingCategoryId() ? 'Save Changes' : 'Add Category') }}</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </ng-template>
   `,
   styleUrl: './admin-dashboard.component.scss'
 })
 export class AdminDashboardComponent implements OnInit, OnDestroy {
+  @ViewChild('categoryDialogTemplate') categoryDialogTemplate!: TemplateRef<any>;
+
   private readonly monogramService = inject(MonogramBaseService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly dialog = inject(MatDialog);
@@ -1014,13 +1168,38 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   readonly catSuccess = signal<string>('');
   readonly catError = signal<string>('');
   readonly editingCategoryId = signal<string | null>(null);
+  readonly isViewingCategory = signal<boolean>(false);
+  readonly editingCategoryData = signal<Partial<AppCategory>>({});
+  
   readonly categoryImageFile = signal<File | null>(null);
   readonly categoryImagePreviewUrl = signal<string | null>(null);
+  readonly catDimensionKeys = signal<string[]>([]);
+  readonly catDefaultDimensions = signal<Record<string, string>>({});
 
   // Edit Mode & Chip state
   readonly editingMonogramId = signal<string | null>(null);
   readonly selectedTags = signal<string[]>([]);
   readonly selectedFabrics = signal<string[]>([]);
+  readonly monogramTags = signal<string[]>([]);
+  
+  readonly tagSearchText = signal<string>('');
+  
+  readonly allAvailableTags = computed(() => {
+    const set = new Set<string>();
+    this.monograms().forEach(m => {
+      if (m.tags) {
+        m.tags.forEach(t => set.add(t));
+      }
+    });
+    return Array.from(set).sort();
+  });
+
+  readonly filteredAvailableTags = computed(() => {
+    const search = this.tagSearchText().toLowerCase().trim();
+    if (!search) return this.allAvailableTags();
+    return this.allAvailableTags().filter(t => t.toLowerCase().includes(search));
+  });
+
   readonly addOnBlur = true;
   readonly separatorKeysCodes: number[] = [ENTER, COMMA];
   readonly predefinedTags = [
@@ -1041,6 +1220,11 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   readonly bulkImportError = signal<string | null>(null);
   readonly bulkImportSuccess = signal<string | null>(null);
   readonly isBulkImporting = signal<boolean>(false);
+
+  // Dynamic Product Dimensions
+  readonly uploadSelectedCategoryName = signal<string | null>(null);
+  readonly uploadDimensionKeys = signal<string[]>(['general']);
+  readonly uploadDimensions = signal<Record<string, string>>({});
 
   private subs: Subscription[] = [];
 
@@ -1275,60 +1459,72 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   }
 
   downloadBulkImportTemplate(): void {
-    const headers = [
-      'code',
-      'name',
-      'category',
-      'price',
-      'description',
-      'preview_image',
-      'dimensions',
-      'stitch_count',
-      'stitch_density',
-      'fabrics',
-      'tags',
-      'formats',
-      'color_count',
-      'hoop_size'
-    ];
-    const rows = [
-      headers,
+    const data = [
       [
-        'PF_023',
-        'Royal Pocket Front',
-        'Borders',
-        '7500',
+        'id', 'code', 'name', 'category', 'price', 'description', 'preview_image',
+        'dimensions', 'stitch_count', 'stitch_density', 'fabrics', 'tags',
+        'formats', 'color_count', 'hoop_size'
+      ],
+      [
+        '', 'PF_023', 'Royal Pocket Front', 'Borders', '7500',
         'Grouped embroidery files for pocket and front placement.',
-        'PF_023.png',
-        'Varies by included file',
-        '',
-        'Standard',
-        'Agbada, Senator/Kaftan, Shirts',
-        'Pocket/Cuff, Hand',
-        'DST, PES',
-        '',
-        'Varies by included file'
+        'PF_023.png', 'neck: 10x10, flap: 5x5', '', 'Standard',
+        'Agbada, Senator/Kaftan, Shirts', 'Pocket/Cuff, Hand',
+        'DST, PES', '', 'Varies by included file'
       ]
     ];
 
-    const worksheetRows = rows.map(row => `
-      <Row>${row.map(cell => `<Cell><Data ss:Type="String">${this.escapeXml(cell)}</Data></Cell>`).join('')}</Row>
-    `).join('');
-    const workbookXml = `<?xml version="1.0"?>
-      <?mso-application progid="Excel.Sheet"?>
-      <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
-        xmlns:o="urn:schemas-microsoft-com:office:office"
-        xmlns:x="urn:schemas-microsoft-com:office:excel"
-        xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
-        <Worksheet ss:Name="Bulk Import">
-          <Table>${worksheetRows}</Table>
-        </Worksheet>
-      </Workbook>`;
+    const worksheet = XLSX.utils.aoa_to_sheet(data);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Bulk Import');
+    XLSX.writeFile(workbook, 'monogram-bulk-import-template.xlsx');
+  }
 
-    this.triggerBlobDownload(
-      new Blob([workbookXml], { type: 'application/vnd.ms-excel' }),
-      'monogram-bulk-import-template.xls'
-    );
+  exportCatalogToExcel(): void {
+    const headers = [
+      'id', 'code', 'name', 'category', 'price', 'description', 'preview_image',
+      'dimensions', 'stitch_count', 'stitch_density', 'fabrics', 'tags',
+      'formats', 'color_count', 'hoop_size'
+    ];
+    
+    const rows = [headers];
+    
+    this.filteredInventory().forEach(m => {
+      let dimensionsStr = '';
+      if (m.dimensions && typeof m.dimensions === 'object') {
+        dimensionsStr = Object.entries(m.dimensions).map(([k, v]) => `${k}: ${v}`).join(', ');
+      } else if (m.dimensions) {
+        try {
+          const parsed = JSON.parse(m.dimensions as any);
+          dimensionsStr = Object.entries(parsed).map(([k, v]) => `${k}: ${v}`).join(', ');
+        } catch {
+          dimensionsStr = String(m.dimensions);
+        }
+      }
+      
+      rows.push([
+        m.id || '',
+        m.productCode || '',
+        m.name || '',
+        m.category || '',
+        (m.price || 0).toString(),
+        m.description || '',
+        '', // Image updates skipped for bulk export unless they want to manually link a new file
+        dimensionsStr,
+        (m.stitchCount || '').toString(),
+        m.stitchDensity || '',
+        (m.optimalFabric || []).join(', '),
+        (m.tags || []).join(', '),
+        (m.availableFormats || []).join(', '),
+        (m.colorCount || '').toString(),
+        m.hoopSize || ''
+      ]);
+    });
+
+    const worksheet = XLSX.utils.aoa_to_sheet(rows);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Catalog Export');
+    XLSX.writeFile(workbook, 'catalog-export.xlsx');
   }
 
   async publishBulkImport(): Promise<void> {
@@ -1346,12 +1542,25 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     const watermarkedPreviewCache = new Map<string, File>();
     try {
       for (const row of readyRows) {
-        this.updateBulkRowStatus(row.code, 'ready', 'Uploading...');
-        const watermarkedImageFile = await this.getWatermarkedBulkPreview(row, watermarkedPreviewCache);
-        const originalUploadFile = await this.createOriginalUploadFile(row.designFiles, row.name);
-        await this.monogramService.uploadMonogram(this.toBulkMonogramMetadata(row), originalUploadFile, watermarkedImageFile);
-        uploadedCount++;
-        this.updateBulkRowStatus(row.code, 'uploaded', 'Published');
+        if (row.id) {
+          this.updateBulkRowStatus(row.code || row.id, 'ready', 'Updating...');
+          let watermarkedImageFile = undefined;
+          if (row.previewImageFile) {
+            watermarkedImageFile = await this.getWatermarkedBulkPreview(row, watermarkedPreviewCache);
+          }
+          let originalUploadFile = undefined;
+          if (row.designFiles && row.designFiles.length > 0) {
+            originalUploadFile = await this.createOriginalUploadFile(row.designFiles, row.name);
+          }
+          await this.monogramService.updateMonogram(row.id, this.toBulkMonogramMetadata(row), originalUploadFile, watermarkedImageFile);
+          this.updateBulkRowStatus(row.code || row.id, 'uploaded', 'Updated');
+        } else {
+          this.updateBulkRowStatus(row.code, 'ready', 'Uploading...');
+          const watermarkedImageFile = await this.getWatermarkedBulkPreview(row, watermarkedPreviewCache);
+          const originalUploadFile = await this.createOriginalUploadFile(row.designFiles, row.name);
+          await this.monogramService.uploadMonogram(this.toBulkMonogramMetadata(row), originalUploadFile, watermarkedImageFile);
+          this.updateBulkRowStatus(row.code, 'uploaded', 'Published');
+        }
       }
 
       this.bulkImportSuccess.set(`Successfully published ${uploadedCount} product(s).`);
@@ -1436,28 +1645,50 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   ): BulkImportRow {
     const rawCode = this.pickBulkValue(metadata, ['code', 'productCode', 'product_code', 'sku']);
     const code = rawCode ? this.extractProductCode(String(rawCode)) : '';
+    const id = String(this.pickBulkValue(metadata, ['id', 'monogramId', 'monogram_id']) || '').trim();
+    
     const designFiles = code ? (designFilesByCode.get(code) || []) : [];
     const previewImageName = String(this.pickBulkValue(metadata, ['previewImage', 'preview_image', 'image', 'thumbnail']) || '').trim();
     const previewImageFile = previewImageName ? previewFilesByName.get(previewImageName.toLowerCase()) : undefined;
     const availableFormats = this.splitBulkList(this.pickBulkValue(metadata, ['formats', 'availableFormats', 'available_formats']));
     const detectedFormats = this.detectFormatsFromFiles(designFiles);
     const price = this.toOptionalNumber(this.pickBulkValue(metadata, ['price', 'amount'])) ?? 0;
-    const existingMonogramId = code ? existingProductCodes.get(code) : undefined;
+    
+    // If id is not explicitly provided in the file, we can check if code exists to mark as duplicate
+    const existingMonogramId = id ? id : (code ? existingProductCodes.get(code) : undefined);
+    
     const errors = [
-      !code ? 'Missing product code.' : '',
-      !designFiles.length ? 'No matching embroidery files.' : '',
-      !previewImageName ? 'Missing preview_image.' : '',
-      previewImageName && !previewImageFile ? `Missing preview image file "${previewImageName}".` : '',
+      !code && !id ? 'Missing product code or ID.' : '',
+      (!id && !designFiles.length) ? 'No matching embroidery files for new product.' : '',
+      (!id && !previewImageName) ? 'Missing preview_image for new product.' : '',
+      (!id && previewImageName && !previewImageFile) ? `Missing preview image file "${previewImageName}".` : '',
       price <= 0 ? 'Price must be greater than 0.' : ''
     ].filter(Boolean);
 
+    // Parse dimensions
+    const dimsStr = this.toOptionalString(this.pickBulkValue(metadata, ['dimensions', 'size', 'optimalSize', 'optimal_size']));
+    let parsedDims: any = dimsStr;
+    if (dimsStr && dimsStr.includes(':')) {
+      const dimObj: Record<string, string> = {};
+      dimsStr.split(',').forEach(pair => {
+        const parts = pair.split(':');
+        if (parts.length >= 2) {
+          dimObj[parts[0].trim()] = parts.slice(1).join(':').trim();
+        }
+      });
+      if (Object.keys(dimObj).length > 0) {
+        parsedDims = dimObj;
+      }
+    }
+
     return {
-      code,
+      id,
+      code: code || id, // Fallback to id for table display
       name: String(this.pickBulkValue(metadata, ['name', 'title', 'productName', 'product_name']) || code || 'Unnamed Product'),
       category: String(this.pickBulkValue(metadata, ['category', 'type']) || 'Alphabets'),
       price,
       description: String(this.pickBulkValue(metadata, ['description', 'desc', 'details']) || `Machine embroidery files for ${code}.`),
-      dimensions: this.toOptionalString(this.pickBulkValue(metadata, ['dimensions', 'size', 'optimalSize', 'optimal_size'])),
+      dimensions: parsedDims,
       stitchCount: this.toOptionalNumber(this.pickBulkValue(metadata, ['stitchCount', 'stitch_count', 'stitches'])),
       stitchDensity: this.toOptionalString(this.pickBulkValue(metadata, ['stitchDensity', 'stitch_density', 'density'])) || 'Standard',
       optimalFabric: this.splitBulkList(this.pickBulkValue(metadata, ['fabrics', 'fabric', 'optimalFabric', 'optimal_fabric'])),
@@ -1469,8 +1700,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       previewImageFile,
       designFiles,
       existingMonogramId,
-      status: errors.length ? 'error' : (existingMonogramId ? 'duplicate' : 'ready'),
-      message: errors.length ? errors.join(' ') : (existingMonogramId ? `Duplicate: already exists as ${existingMonogramId}. Skipped by default.` : '')
+      status: errors.length ? 'error' : (id ? 'ready' : (existingMonogramId ? 'duplicate' : 'ready')),
+      message: errors.length ? errors.join(' ') : (id ? 'Ready to update' : (existingMonogramId ? `Duplicate: already exists as ${existingMonogramId}. Skipped by default.` : ''))
     };
   }
 
@@ -1492,8 +1723,8 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     };
   }
 
-  private updateBulkRowStatus(code: string, status: BulkImportRow['status'], message: string): void {
-    this.bulkImportRows.update(rows => rows.map(row => row.code === code ? { ...row, status, message } : row));
+  private updateBulkRowStatus(identifier: string, status: BulkImportRow['status'], message: string): void {
+    this.bulkImportRows.update(rows => rows.map(row => (row.code === identifier || row.id === identifier) ? { ...row, status, message } : row));
   }
 
   private getExistingProductCodeMap(): Map<string, string> {
@@ -1507,6 +1738,61 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     return existing;
   }
 
+  onUploadCategoryChange(catName: string): void {
+    this.uploadSelectedCategoryName.set(catName);
+    const cat = this.dbCategories().find(c => c.name === catName);
+    if (cat && cat.dimensionKeys && cat.dimensionKeys.length > 0) {
+      this.uploadDimensionKeys.set(cat.dimensionKeys);
+    } else {
+      this.uploadDimensionKeys.set(['general']);
+    }
+    // Initialize uploadDimensions if needed, we can leave it empty and let inputs handle it
+  }
+
+  addUploadDimensionKey(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim().toLowerCase();
+    if (value && !this.uploadDimensionKeys().includes(value)) {
+      this.uploadDimensionKeys.update(keys => [...keys, value]);
+    }
+    event.chipInput!.clear();
+  }
+
+  removeUploadDimensionKey(key: string): void {
+    this.uploadDimensionKeys.update(keys => keys.filter(k => k !== key));
+    const currentDims = { ...this.uploadDimensions() };
+    if (currentDims[key]) {
+      delete currentDims[key];
+      this.uploadDimensions.set(currentDims);
+    }
+  }
+
+  updateUploadDimension(key: string, value: string): void {
+    this.uploadDimensions.update(dims => ({
+      ...dims,
+      [key]: value
+    }));
+  }
+
+  getPlaceholder(field: 'stitchCount'|'colorCount', fallback: string): string {
+    const catName = this.uploadSelectedCategoryName();
+    if (catName) {
+      const cat = this.dbCategories().find(c => c.name === catName);
+      if (cat && cat[field]) return `Category Default: ${cat[field]}`;
+    }
+    return fallback;
+  }
+
+  getDimPlaceholder(key: string): string {
+    const catName = this.uploadSelectedCategoryName();
+    if (catName) {
+      const cat = this.dbCategories().find(c => c.name === catName);
+      if (cat && cat.defaultDimensions && cat.defaultDimensions[key]) {
+        return `Category Default: ${cat.defaultDimensions[key]}`;
+      }
+    }
+    return `e.g. 10x10 for ${key}`;
+  }
+
   // Chip management for Fabrics
   addFabric(event: MatChipInputEvent): void {
     const value = (event.value || '').trim();
@@ -1518,6 +1804,28 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
 
   removeFabric(fabric: string): void {
     this.selectedFabrics.update(fabrics => fabrics.filter(f => f !== fabric));
+  }
+
+  addKeywordTag(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim();
+    if (value) {
+      this.monogramTags.update(tags => [...tags, value]);
+    }
+    event.chipInput!.clear();
+    this.tagSearchText.set('');
+  }
+
+  selectedAutocompleteTag(event: MatAutocompleteSelectedEvent, input: HTMLInputElement): void {
+    const value = event.option.viewValue;
+    if (value) {
+      this.monogramTags.update(tags => [...tags, value]);
+    }
+    input.value = '';
+    this.tagSearchText.set('');
+  }
+
+  removeKeywordTag(tag: string): void {
+    this.monogramTags.update(tags => tags.filter(t => t !== tag));
   }
 
   // Chip management for Tags (Recommended For)
@@ -1560,6 +1868,7 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     this.activeTabIndex.set(0); // Switch to Upload/Edit tab
     this.editingMonogramId.set(mono.id);
     this.selectedTags.set(mono.tags || []);
+    this.monogramTags.set(mono.tags || []);
     this.selectedFabrics.set(mono.optimalFabric || []);
     this.selectedFormats.set(mono.availableFormats || []);
 
@@ -1569,11 +1878,37 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       category: mono.category,
       description: mono.description,
       stitchCount: mono.stitchCount,
-      dimensions: mono.dimensions,
       stitchDensity: mono.stitchDensity,
       colorCount: mono.colorCount,
-      hoopSize: mono.hoopSize
+      hoopSize: mono.hoopSize,
+      allowPhysicalEmbroidery: mono.allowPhysicalEmbroidery || false
     });
+
+    this.onUploadCategoryChange(mono.category);
+    
+    // Parse dimensions
+    let dims: Record<string, string> = {};
+    if (mono.dimensions && typeof mono.dimensions === 'object') {
+      dims = mono.dimensions;
+    } else if (mono.dimensions) {
+      try { dims = JSON.parse(mono.dimensions as any); } catch (e) {}
+    }
+    
+    // Set keys to whatever exists in dimensions + category fallback
+    const cat = this.dbCategories().find(c => c.name === mono.category);
+    let keys = new Set<string>();
+    if (cat && cat.dimensionKeys) {
+      cat.dimensionKeys.forEach(k => keys.add(k));
+    }
+    Object.keys(dims).forEach(k => keys.add(k));
+    
+    if (keys.size > 0) {
+      this.uploadDimensionKeys.set(Array.from(keys));
+    } else {
+      this.uploadDimensionKeys.set(['general']);
+    }
+
+    this.uploadDimensions.set(dims);
 
     // Clear files for edit (unless they want to re-upload)
     this.originalFiles.set([]);
@@ -1589,14 +1924,16 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
   cancelEdit(form: any): void {
     this.editingMonogramId.set(null);
     this.selectedTags.set([]);
+    this.monogramTags.set([]);
     this.selectedFabrics.set([]);
     this.selectedFormats.set([]);
     this.originalFiles.set([]);
     this.previewFile.set(null);
     this.imagePreviewUrl.set(null);
-    form.resetForm({
-      category: 'Alphabets'
-    });
+    this.uploadSelectedCategoryName.set(null);
+    this.uploadDimensionKeys.set(['general']);
+    this.uploadDimensions.set({});
+    form.resetForm();
     this.activeTabIndex.set(1); // Switch back to Manage Inventory tab
   }
 
@@ -1623,13 +1960,14 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         category: formValue.category,
         description: formValue.description,
         stitchCount: formValue.stitchCount ? Number(formValue.stitchCount) : undefined,
-        dimensions: formValue.dimensions,
+        dimensions: this.uploadDimensions(),
         stitchDensity: formValue.stitchDensity,
         optimalFabric: this.selectedFabrics(),
         colorCount: formValue.colorCount ? Number(formValue.colorCount) : undefined,
         hoopSize: formValue.hoopSize,
-        tags: this.selectedTags(),
-        availableFormats: this.selectedFormats()
+        tags: this.monogramTags(),
+        availableFormats: this.selectedFormats(),
+        allowPhysicalEmbroidery: formValue.allowPhysicalEmbroidery || false
       };
 
       if (isEdit) {
@@ -1659,11 +1997,13 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
       // 3. Reset state
       this.editingMonogramId.set(null);
       this.selectedTags.set([]);
+      this.monogramTags.set([]);
       this.selectedFabrics.set([]);
       this.selectedFormats.set([]);
       this.originalFiles.set([]);
       this.previewFile.set(null);
       this.imagePreviewUrl.set(null);
+      this.uploadDimensions.set({});
       form.resetForm({
         category: 'Alphabets'
       });
@@ -2019,23 +2359,96 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
     }
   }
 
-  editCategory(cat: AppCategory, form: any): void {
+  private _populateCategoryForm(cat: AppCategory, form: any): void {
     this.editingCategoryId.set(cat.id);
     this.categoryImageFile.set(null);
     this.categoryImagePreviewUrl.set(cat.imageUrl);
-    form.resetForm({
-      name: cat.name,
-      description: cat.description,
-      imageUrl: cat.imageUrl
+    this.catDimensionKeys.set([...(cat.dimensionKeys || [])]);
+    this.catDefaultDimensions.set({ ...(cat.defaultDimensions || {}) });
+    
+    this.editingCategoryData.set(cat);
+  }
+
+  openAddCategoryDialog(): void {
+    this.editingCategoryId.set(null);
+    this.isViewingCategory.set(false);
+    this.editingCategoryData.set({});
+    this.categoryImageFile.set(null);
+    this.categoryImagePreviewUrl.set(null);
+    this.catDimensionKeys.set([]);
+    this.catDefaultDimensions.set({});
+    
+    this.dialog.open(this.categoryDialogTemplate, {
+      width: '900px',
+      panelClass: ['tab-content', 'categories-tab'],
+      maxWidth: '95vw',
+      disableClose: true
     });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  openViewCategoryDialog(cat: AppCategory): void {
+    this.isViewingCategory.set(true);
+    this.editingCategoryId.set(cat.id); // Set ID so we know which one it is
+    this.dialog.open(this.categoryDialogTemplate, {
+      width: '900px',
+      panelClass: ['tab-content', 'categories-tab'],
+      maxWidth: '95vw'
+    });
+    // Form is passed as undefined here because we just want to bind the signal values for view, 
+    // but the template form will bind shortly after. We can just rely on the signals for view.
+    this._populateCategoryForm(cat, null);
+  }
+
+  editCategory(cat: AppCategory): void {
+    this.isViewingCategory.set(false);
+    this.dialog.open(this.categoryDialogTemplate, {
+      width: '900px',
+      maxWidth: '95vw',
+      disableClose: true
+    });
+    this._populateCategoryForm(cat, null);
+  }
+
+  switchToEditCategory(): void {
+    this.isViewingCategory.set(false);
   }
 
   cancelEditCategory(form: any): void {
     this.editingCategoryId.set(null);
+    this.isViewingCategory.set(false);
     this.categoryImageFile.set(null);
     this.categoryImagePreviewUrl.set(null);
-    form.resetForm();
+    this.catDimensionKeys.set([]);
+    this.catDefaultDimensions.set({});
+    this.editingCategoryData.set({});
+    if (form) form.resetForm();
+    this.dialog.closeAll();
+  }
+
+  addCatDimensionKey(event: MatChipInputEvent): void {
+    const value = (event.value || '').trim().toLowerCase();
+    if (value && !this.catDimensionKeys().includes(value)) {
+      this.catDimensionKeys.update(keys => [...keys, value]);
+    }
+    event.chipInput!.clear();
+  }
+
+  removeCatDimensionKey(key: string): void {
+    this.catDimensionKeys.update(keys => keys.filter(k => k !== key));
+    
+    // Also remove from default dimensions
+    const currentDefaults = { ...this.catDefaultDimensions() };
+    if (currentDefaults[key]) {
+      delete currentDefaults[key];
+      this.catDefaultDimensions.set(currentDefaults);
+    }
+  }
+
+  updateCatDefaultDimension(key: string, value: string): void {
+    this.catDefaultDimensions.update(defaults => ({
+      ...defaults,
+      [key]: value
+    }));
   }
 
   async onAddCategory(form: any) {
@@ -2079,7 +2492,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         await this.categoryService.updateCategory(catId, {
           name: form.value.name,
           description: form.value.description,
-          imageUrl: finalImageUrl
+          imageUrl: finalImageUrl,
+          allowPhysicalEmbroidery: form.value.allowPhysicalEmbroidery || false,
+          stitchCount: form.value.stitchCount || null,
+          colorCount: form.value.colorCount || null,
+          dimensionKeys: this.catDimensionKeys(),
+          defaultDimensions: this.catDefaultDimensions()
         });
 
         // If the name changed, we need to bulk update monograms!
@@ -2093,7 +2511,12 @@ export class AdminDashboardComponent implements OnInit, OnDestroy {
         await this.categoryService.addCategory({
           name: form.value.name,
           description: form.value.description,
-          imageUrl: finalImageUrl
+          imageUrl: finalImageUrl,
+          allowPhysicalEmbroidery: form.value.allowPhysicalEmbroidery || false,
+          stitchCount: form.value.stitchCount || null,
+          colorCount: form.value.colorCount || null,
+          dimensionKeys: this.catDimensionKeys(),
+          defaultDimensions: this.catDefaultDimensions()
         });
         this.catSuccess.set('Category added successfully!');
       }

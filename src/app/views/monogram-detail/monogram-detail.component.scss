@@ -73,6 +73,25 @@
       object-fit: contain;
     }
 
+    .watermark-overlay-text {
+      position: absolute;
+      bottom: 16px;
+      right: 16px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      color: rgba(0, 0, 0, 0.3);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 10;
+      user-select: none;
+
+      .dark-theme & {
+        color: rgba(255, 255, 255, 0.25);
+      }
+    }
+
     .watermark-tag {
       position: absolute;
       top: 16px;

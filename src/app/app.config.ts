@@ -55,7 +55,8 @@ import {
   ShoppingCart,
   Headphones,
   Phone,
-  MessageCircle
+  MessageCircle,
+  Loader2
 } from 'lucide-angular';
 
 // Abstract base services
@@ -136,7 +137,8 @@ export const appConfig: ApplicationConfig = {
       ShoppingCart,
       Headphones,
       Phone,
-      MessageCircle
+      MessageCircle,
+      Loader2
     })),
     
     // Dynamic DI Providers

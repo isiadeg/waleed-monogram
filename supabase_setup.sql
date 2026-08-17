@@ -20,6 +20,15 @@ CREATE TABLE IF NOT EXISTS public.monograms (
     thumbnail_url TEXT,
     original_file_path TEXT,
     original_file_name TEXT NOT NULL,
+    allow_physical_embroidery BOOLEAN DEFAULT false,
+    stitch_count INTEGER,
+    color_count INTEGER,
+    dimensions JSONB,
+    stitch_density TEXT,
+    optimal_fabric JSONB,
+    hoop_size TEXT,
+    tags JSONB,
+    available_formats JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -28,6 +37,11 @@ CREATE TABLE IF NOT EXISTS public.categories (
     name TEXT NOT NULL,
     description TEXT,
     image_url TEXT,
+    allow_physical_embroidery BOOLEAN DEFAULT false,
+    stitch_count INTEGER,
+    color_count INTEGER,
+    dimension_keys JSONB,
+    default_dimensions JSONB,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
